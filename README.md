@@ -1,139 +1,140 @@
 <div align="center">
 
-# 📷 Xpan-Mode
+# 📷 Hassle Kam.
 
-**Ứng dụng chụp ảnh Android mô phỏng máy ảnh Hasselblad — khung panorama XPan 65:24 và giao diện X2D II 4:3, kèm bộ xử lí ảnh nhiều khung LUNA.**
+**Ứng dụng chụp ảnh Android mô phỏng máy ảnh Hasselblad: khổ panorama XPAN 65:24 và giao diện X2D II 4:3**
 
-[![Release](https://img.shields.io/github/v/release/YOUR_USERNAME/XPAN-MODE?style=for-the-badge&color=F47B20&label=B%E1%BA%A3n%20m%E1%BB%9Bi%20nh%E1%BA%A5t)](https://github.com/YOUR_USERNAME/XPAN-MODE/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/YOUR_USERNAME/XPAN-MODE/total?style=for-the-badge&color=2B3835&label=L%C6%B0%E1%BB%A3t%20t%E1%BA%A3i)](https://github.com/YOUR_USERNAME/XPAN-MODE/releases)
-![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+[![Tải APK](https://img.shields.io/badge/T%E1%BA%A3i_APK-b%E1%BA%A3n_m%E1%BB%9Bi_nh%E1%BA%A5t-F47B20?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest)
 
-### [⬇️ TẢI APK MỚI NHẤT](https://github.com/YOUR_USERNAME/XPAN-MODE/releases/latest)
+<!--
+  Muốn hiện số phiên bản + lượt tải: bỏ comment 2 dòng dưới và đổi USER/REPO thành tên tài khoản / tên repo của bạn.
+  ![Release](https://img.shields.io/github/v/release/USER/REPO?style=flat-square&color=F47B20)
+  ![Downloads](https://img.shields.io/github/downloads/USER/REPO/total?style=flat-square&color=F47B20)
+-->
+![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Camera2](https://img.shields.io/badge/Camera2-RAW%20%7C%20HQ%20%7C%20Night-444?style=flat-square)
 
 </div>
 
 ---
 
-<!-- Thay bằng ảnh chụp màn hình thật: đặt ảnh vào thư mục docs/ rồi sửa đường dẫn bên dưới -->
-<p align="center">
-  <img src="docs/screenshot-x2d-dark.jpg" width="48%" alt="Giao diện X2D II – đen xám">
-  <img src="docs/screenshot-x2d-green.jpg" width="48%" alt="Giao diện X2D II – xanh rêu">
-</p>
-<p align="center">
-  <img src="docs/screenshot-xpan.jpg" width="48%" alt="Giao diện XPAN 65:24">
-  <img src="docs/sample-photo.jpg" width="48%" alt="Ảnh mẫu">
-</p>
+## ⬇️ Tải về
 
-## ⬇️ Cách tải và cài đặt (30 giây)
+1. Vào trang **[Releases](../../releases/latest)** (hoặc bấm nút **Tải APK** ở trên).
+2. Ở mục **Assets** của bản mới nhất, tải file có đuôi **`.apk`** (ví dụ `Hassle-Kam-v5.1.apk`).
+3. Mở file vừa tải trên điện thoại và làm theo phần **Cài đặt** bên dưới.
 
-1. Mở trang **[Releases](https://github.com/YOUR_USERNAME/XPAN-MODE/releases/latest)** và tải tệp **`Xpan-Mode-*.apk`** ngay trên điện thoại.
-2. Mở tệp vừa tải. Nếu máy hỏi, bật **"Cho phép cài đặt từ nguồn này"** cho trình duyệt hoặc trình quản lí tệp.
-3. Bấm **Cài đặt** → mở **Xpan-Mode** → cho phép quyền **Camera**.
-4. Xong! Ảnh được lưu trong thư mục `Pictures/Xpan-Mode`.
+> 💡 Chưa thấy mục Releases? Chủ repo cần tạo bản phát hành đầu tiên (xem phần *Dành cho người phát triển*).
 
-> **Cập nhật:** tải APK mới hơn rồi cài đè lên bản cũ. Mọi bản build đều dùng cùng một khoá ký nên **không mất cài đặt và bộ lọc riêng**.
+## 📲 Cài đặt
 
-**Yêu cầu:** Android 10 trở lên (API 29), máy có camera sau. Máy có nhiều ống kính (góc rộng, tele…) sẽ dùng được nhiều tiêu cự hơn.
+1. Mở file `.apk` đã tải. Nếu máy hỏi, bấm **Cài đặt** → bật **Cho phép từ nguồn này** cho trình duyệt / trình quản lý tệp bạn đang dùng → quay lại bấm **Cài đặt**.
+2. Nếu Google Play Protect cảnh báo "ứng dụng không xác định", chọn **Vẫn cài đặt** (app này không đăng trên Google Play).
+3. Mở app, bấm **Cho phép** quyền **Máy ảnh** khi được hỏi.
+4. Ảnh chụp được lưu trong thư mục **`Pictures/Xpan-Mode`** (xem trong Thư viện / Google Photos).
+
+**Cập nhật bản mới:** chỉ cần tải APK mới và cài đè lên. Mọi bản đều ký cùng một chữ ký nên **không mất cài đặt cũ**.
+
+## ✅ Yêu cầu
+
+| | |
+|---|---|
+| Hệ điều hành | Android **10** (API 29) trở lên |
+| Camera | Máy hỗ trợ **Camera2** (hầu hết máy từ 2019 trở đi) |
+| Khuyến nghị | Máy có nhiều camera (góc rộng / chính / tele) để dùng đủ các nút tiêu cự |
+
+> Một số hãng chặn app bên thứ ba mở camera vật lý phụ. Khi đó app tự dùng camera logic thay thế, nên số nút tiêu cự có thể ít hơn.
 
 ## ✨ Tính năng
 
-### Hai giao diện
-| | **XPAN 65:24** | **X2D II 4:3** |
-|---|---|---|
-| Khổ ảnh | Panorama siêu rộng 65:24 | Khổ 4:3 đầy đủ của cảm biến |
-| Giao diện | Thân máy Hasselblad / tối giản | Mô phỏng mặt lưng Hasselblad X2D II: màn hình 4:3, phím dọc, tay cầm bọc da, bánh xoay EV / MF |
-| Màu thân máy | — | Đen xám hoặc **xanh rêu** (Cài đặt → X2D II) |
+**🎞️ Hai thân máy**
+- **XPAN 65:24** – khổ panorama ngang, giao diện kiểu máy phim, nhãn HASSELBLAD.
+- **X2D II 4:3** – giao diện mô phỏng Hasselblad X2D II: màn hình 4:3, 4 phím bên phải màn hình, bánh xe EV / lấy nét, nút chụp cam, tay cầm bọc da.
+- Chuyển nhanh ở menu **XPAN ›** / **X2D II ›**.
 
-Chuyển giao diện: bấm nút **XPAN / X2D II** → *4:3 (X2D II)*. Mỗi ảnh nhớ khổ lúc chụp (tên tệp có hậu tố `_X2D` với ảnh 4:3).
+**📸 Chất lượng ảnh**
+- **HQ** – chụp nhiều khung rồi ghép, giữ chi tiết cao, giảm nhiễu.
+- **UP (Ultra Pixel)** – ảnh độ phân giải siêu cao.
+- **Live Art** – ảnh động (Live Photo) nhúng ngay trong file JPEG.
+- **Thiếu sáng (LUNA Night)** và **phơi sáng lâu**, **vệt sáng** cho cảnh tối.
+- Tuỳ chọn lưu **RAW (DNG)** ở máy hỗ trợ.
 
-### Chế độ chụp LUNA
-- **LUNA. HQ** — ghép nhiều khung, căn chỉnh dưới điểm ảnh, giảm nhiễu, tăng chi tiết.
-- **LUNA. HQ RAW** — ghép từ nhiều khung RAW (máy có hỗ trợ RAW).
-- **LUNA. UP** — siêu phân giải đa khung, ảnh ra lớn hơn ảnh gốc nhờ chi tiết thật từ các khung lệch nhau.
-- **LUNA. Night Art** — phơi sáng lâu và chụp thiếu sáng.
-- **LUNA. Live Art** — ảnh kèm vài giây chuyển động.
-- Chọn nhanh chế độ bằng nút dưới bánh xoay (X2D II) hoặc trong menu nút XPAN.
+**🎨 Màu sắc**
+- Bộ lọc: Original, Natural, Portrait, Landscape, XPan Chrome, Golden Hour, Mono, Fuji Film, Leica M9, Vivo Zeiss… và **bộ lọc tự lưu**.
+- **Bảng màu** hai chiều (Tone × Color) và thanh cường độ.
 
-### Khác
-- **Bộ lọc màu** (Original, Natural, Portrait, Landscape, XPan Chrome, Golden Hour, Mono…) với bảng chỉnh Tone × Color; tự tạo bộ lọc riêng.
-- **Bánh xoay EV / MF**: vuốt để bù sáng hoặc lấy nét tay; nút chấm đỏ đổi nhanh EV ⇄ MF.
-- **Thuỷ bình điện tử**: hai núm báo nghiêng trái/phải và ngẩng/cúi, chuyển trắng khi máy thẳng.
-- Hẹn giờ, flash, lưới, khung ảnh có chữ khi xem lại, lưu RAW (DNG), chọn từng ống kính.
-- Khoá hướng ngang cố định: nút chụp luôn nằm phía cổng sạc.
+**🎛️ Điều khiển**
+- Chỉnh tay: EV, tốc độ màn trập, ISO, cân bằng trắng, lấy nét.
+- Chạm để lấy nét / đo sáng, chụm hai ngón để zoom, hẹn giờ kiểu cần gạt.
+- Hiệu ứng chụp: **Rửa film** hoặc **Màn chập**; ảnh có khung / không khung.
 
-## ❓ Hỏi đáp nhanh
+## 🖼️ Ảnh chụp màn hình
+
+<!-- Thay bằng ảnh thật: tạo thư mục docs/screenshots, chép ảnh vào rồi sửa đường dẫn -->
+| XPAN 65:24 | X2D II 4:3 | Bảng màu |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/xpan.jpg" width="260"> | <img src="docs/screenshots/x2d.jpg" width="260"> | <img src="docs/screenshots/palette.jpg" width="260"> |
+
+## ❓ Câu hỏi thường gặp
 
 <details>
-<summary><b>Máy báo "ứng dụng không an toàn / chặn cài đặt"?</b></summary>
+<summary><b>Không cài được app / báo "App not installed"</b></summary>
 
-APK tải ngoài CH Play nên Android hỏi xác nhận. Vào **Cài đặt → Ứng dụng → Truy cập đặc biệt → Cài ứng dụng không rõ** và cho phép trình duyệt bạn dùng để tải.
+- Máy cần Android 10 trở lên.
+- Nếu trước đây bạn cài một bản **ký bằng chữ ký khác** (bản thử cũ), hãy **gỡ bản cũ** rồi cài lại.
+- Kiểm tra còn đủ dung lượng trống.
 </details>
 
 <details>
-<summary><b>Chụp HQ / UP lâu hoặc báo "không thể ghép ảnh"?</b></summary>
+<summary><b>Ảnh chụp ở đâu?</b></summary>
 
-Các chế độ này xử lí nhiều khung độ phân giải cao nên tốn RAM và thời gian, nhất là ở khổ 4:3. Hãy đóng bớt app nền, để máy khỏi nóng, giữ máy vững lúc chụp. Nếu vẫn lỗi, dùng HQ thay UP hoặc mở issue kèm tên máy.
+Trong thư mục `Pictures/Xpan-Mode`, mở bằng Thư viện của máy. Chạm vào ảnh thu nhỏ trong app để xem ảnh vừa chụp.
 </details>
 
 <details>
-<summary><b>Ảnh lưu ở đâu?</b></summary>
+<summary><b>Live Art không hiện thành ảnh động trong Thư viện</b></summary>
 
-`Pictures/Xpan-Mode` trong thư viện ảnh của máy. Ảnh khổ 4:3 có hậu tố `_X2D` trong tên tệp.
+Live Art lưu theo chuẩn Motion Photo của Google. Một số Thư viện của hãng khác chưa đọc chuẩn này. Hãy thử mở bằng **Google Photos**. Khi gửi qua Zalo / Messenger, ảnh bị nén và mất phần động, nên hãy gửi dưới dạng **tệp gốc**.
 </details>
 
 <details>
-<summary><b>Có tự cập nhật không?</b></summary>
+<summary><b>Ảnh bị nhiễu / vỡ khi phóng to</b></summary>
 
-Chưa. Bấm **Watch → Custom → Releases** trên GitHub để nhận thông báo khi có bản mới.
+Bật **HQ** hoặc **UP** để chụp nhiều khung và ghép; với cảnh tối dùng **Thiếu sáng**. Thông tin máy và ảnh mẫu bạn gửi qua Issues sẽ giúp cải thiện thêm.
 </details>
 
-## 🛠️ Tự build
+## 🐞 Báo lỗi & góp ý
 
-**Cách 1 — GitHub Actions (không cần cài gì):** fork repo → tab **Actions** → *Build APK* → **Run workflow** → tải artifact `Xpan-Mode-debug-apk`.
+Mở **[Issues](../../issues/new)** và ghi rõ:
+- Tên máy + phiên bản Android (ví dụ *Xiaomi 14, HyperOS 2*)
+- Phiên bản app (⚙ Cài đặt → cuối trang)
+- Các bước làm xảy ra lỗi, kèm ảnh chụp màn hình nếu có
 
-**Cách 2 — Android Studio:** mở thư mục dự án, đợi Gradle sync, bấm **Run**.
+## 🛠️ Dành cho người phát triển
 
-**Cách 3 — dòng lệnh:**
-```bash
-gradle assembleDebug        # cần JDK 17 và Android SDK 34
-# APK: app/build/outputs/apk/debug/
-```
+**Tự build**
+- *GitHub Actions (không cần cài gì):* tab **Actions** → workflow **Build APK** → tải artifact `Xpan-Mode-debug-apk`.
+- *Android Studio:* mở thư mục dự án, chờ Gradle sync rồi bấm **Run**. Cần **JDK 17**.
 
-### Phát hành bản mới (cho người bảo trì)
-```bash
-git tag v4.6.0
-git push origin v4.6.0
-```
-Workflow `Release APK` tự build và đính APK vào trang **Releases** — người dùng chỉ cần bấm tải.
+**Phát hành bản mới để mọi người tải được ở mục Releases**
+1. Sửa `versionCode` / `versionName` trong `app/build.gradle.kts`.
+2. Đẩy code lên, rồi tạo tag phiên bản, ví dụ:
+   ```bash
+   git tag v5.1
+   git push origin v5.1
+   ```
+3. Workflow **Release APK** (`.github/workflows/release.yml`) tự build, ký và đính file `Hassle-Kam-v5.1.apk` vào một bản **Release** mới. Không cần làm gì thêm.
 
-## 🧭 Cấu trúc mã nguồn
+Ghi chú kỹ thuật chi tiết và lịch sử thay đổi: xem **[docs/DEV_NOTES.md](docs/DEV_NOTES.md)**.
 
-| Tệp | Vai trò |
-|---|---|
-| `MainActivity.kt` | Điều khiển chính, cài đặt, menu, chế độ chụp |
-| `CameraController.kt` | Camera2: chọn ống kính, chụp nhiều khung, RAW |
-| `MultiFrame.kt`, `LunaNight.kt`, `LiveArt.kt`, `RawHq.kt` | Bộ xử lí LUNA (ghép khung, thiếu sáng, ảnh động, RAW) |
-| `PhotoProcessor.kt` | Cắt khung, ghép, bộ lọc, lưu ảnh |
-| `Views.kt`, `X2d*.kt`, `PaletteViews.kt` | Giao diện XPAN và X2D II |
+## 📄 Giấy phép & lưu ý
 
-## 🤝 Đóng góp
+- Dự án dùng cho **mục đích cá nhân / học tập**. <!-- Thêm file LICENSE nếu muốn cho phép người khác dùng lại mã nguồn, ví dụ MIT. -->
+- Tên "Hasselblad", "X2D", "XPan" và phong cách thiết kế thuộc về chủ sở hữu thương hiệu tương ứng. Dự án này **không liên kết, không được tài trợ** bởi họ.
+- App chỉ cần quyền **Máy ảnh**; ảnh được lưu trên máy của bạn, không gửi đi đâu.
 
-Bug, ý tưởng, ảnh mẫu đều được hoan nghênh — mở **[Issue](https://github.com/YOUR_USERNAME/XPAN-MODE/issues)** (kèm tên máy, phiên bản Android, ảnh chụp màn hình) hoặc gửi Pull Request.
+<div align="center">
 
-## ⚖️ Lưu ý
+Nếu app hữu ích, hãy bấm ⭐ **Star** cho repo nhé!
 
-- Dự án cá nhân, **không liên kết với Hasselblad, OPPO hay bất kì hãng nào**. Tên "Hasselblad", "XPan", "X2D" thuộc về chủ sở hữu thương hiệu; dự án chỉ mô phỏng phong cách giao diện, dùng cho mục đích cá nhân / học tập.
-- Ứng dụng chỉ dùng quyền **Camera** (và rung); không thu thập hay gửi dữ liệu nào ra ngoài máy.
-- Giấy phép: *(chọn một, ví dụ MIT — thêm tệp `LICENSE`)*
-
----
-
-<details>
-<summary><b>🇬🇧 English summary</b></summary>
-
-**Xpan-Mode** is an Android camera app that emulates Hasselblad's look and feel: a 65:24 XPan panorama mode and a 4:3 "X2D II" rear-screen UI, plus **LUNA** multi-frame processing (HQ, HQ RAW, UP super-resolution, Night Art, Live Art), custom colour filters, EV/MF dial and an electronic level.
-
-**Install:** download the latest `Xpan-Mode-*.apk` from [Releases](https://github.com/YOUR_USERNAME/XPAN-MODE/releases/latest), allow installs from this source, open it and grant the Camera permission. Requires Android 10+.
-
-Not affiliated with Hasselblad or OPPO. Trademarks belong to their owners.
-</details>
+</div>
