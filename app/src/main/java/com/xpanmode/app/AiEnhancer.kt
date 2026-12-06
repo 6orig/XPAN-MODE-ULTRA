@@ -172,7 +172,8 @@ object AiEnhancer {
         val lutB = buildLut(gamma, wb, contrastAmt)
         val satQ = (satAmt * 256f).roundToInt()
         val rows = 128
-        val buf = IntArray(w * rows)
+        // đệm tái dụng theo luồng (tránh GC áp suất khi xử lý từng khung video)
+        val buf = ensureBuf(bufTL, w * rows)
         var y = 0
         while (y < h) {
             val n = minOf(rows, h - y)
@@ -195,7 +196,8 @@ object AiEnhancer {
             if (denoiseAmt > 0.03f) bilateral(buf, w, n, denoiseAmt)
             // 3) Làm nét unsharp: out = in + amt*(in - blur(in))
             if (sharpenAmt > 0.03f) {
-                val blur = boxBlur(buf, w, n)
+                val blur = ensureBuf(blurTL, w * n)
+                boxBlur(buf, blur, w, n)
                 val k = (sharpenAmt * 1.6f * 256f).roundToInt()
                 for (i in 0 until w * n) {
                     val p = buf[i]
@@ -273,9 +275,8 @@ object AiEnhancer {
         }
     }
 
-    /** Mờ hộp 3x3 (tách kênh) — dùng cho unsharp. */
-    private fun boxBlur(src: IntArray, w: Int, n: Int): IntArray {
-        val out = IntArray(src.size)
+    /** Mờ hộp 3x3 (tách kênh) — dùng cho unsharp, ghi vào đệm out được cung cấp. */
+    private fun boxBlur(src: IntArray, out: IntArray, w: Int, n: Int) {
         for (ry in 0 until n) {
             for (rx in 0 until w) {
                 var sr = 0; var sg = 0; var sb = 0; var c = 0
@@ -299,6 +300,14 @@ object AiEnhancer {
                 }
             }
         }
-        return out
+    }
+
+    // đệm tái dụng theo luồng
+    private val bufTL = ThreadLocal.withInitial { IntArray(1) }
+    private val blurTL = ThreadLocal.withInitial { IntArray(1) }
+    private fun ensureBuf(tl: ThreadLocal<IntArray>, size: Int): IntArray {
+        var b = tl.get()
+        if (b.size < size) { b = IntArray(size); tl.set(b) }
+        return b
     }
 }

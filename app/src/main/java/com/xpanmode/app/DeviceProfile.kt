@@ -46,15 +46,15 @@ object DeviceProfile {
 
     /**
      * Chọn kích thước video tối ưu từ danh sách camera hỗ trợ.
-     * Giới hạn ở 1080p để pipeline xử lý từng khung (ổn định + lọc + AI) chạy
-     * đủ 30fps ổn định trên mọi máy, kể cả khi chip mạnh. Không chọn 4K/8K
-     * vì xử lý phần mềm từng khung sẽ tụt khung và nóng máy.
+     * Giới hạn ở 720p để pipeline xử lý từng khung (ổn định + lọc + AI) chạy
+     * đủ 30fps ổn định trên mọi máy, kể cả khi chip mạnh. Không chọn 1080p/4K
+     * vì xử lý phần mềm từng khung (YUV↔RGB + vẽ matrix) sẽ tụt khung và nóng máy.
      */
     fun preferredVideoSize(sizes: List<Size>): Size? {
         if (sizes.isEmpty()) return null
         val sorted = sizes.sortedByDescending { it.width.toLong() * it.height }
-        sorted.firstOrNull { it.width <= 1920 && it.height <= 1080 }?.let { return it }
-        sorted.firstOrNull { it.width <= 1920 }?.let { return it }
+        sorted.firstOrNull { it.width <= 1280 && it.height <= 720 }?.let { return it }
+        sorted.firstOrNull { it.width <= 1280 }?.let { return it }
         return sorted.first()
     }
 

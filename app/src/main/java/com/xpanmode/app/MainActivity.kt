@@ -161,14 +161,26 @@ class MainActivity : Activity(), CameraController.Callback {
         super.onResume()
         resumed = true
         hideBars()
-        if (ready) maybeOpen()
+        if (videoMode) resumeVideoCamera()
+        else if (ready) maybeOpen()
+    }
+
+    private fun resumeVideoCamera() {
+        val st = surface ?: return
+        if (video.isCameraReady()) return
+        val e = entries[selected]
+        val lens = e.lens
+        val vsize = repo.videoSize(lens)
+        val fps = repo.videoFps(lens)
+        val flt = XpanFilter.all[prefs.filter.coerceIn(0, XpanFilter.all.size - 1)]
+        video.openCamera(lens, st, vsize, fps, flt, gyroMode(stabMode), userZoom, ui.ev.value)
     }
 
     override fun onPause() {
         resumed = false
         if (recording) video.stop()
-        video.release()
-        gyro.release()
+        video.close()
+        gyro.stop()
         cam.close()
         openedLensId = null
         info = null
@@ -608,6 +620,20 @@ class MainActivity : Activity(), CameraController.Callback {
 
     private fun showReview(uri: Uri) {
         reviewUri = uri
+        // khôi phục callback xem lại ảnh (có thể bị ghi đè bởi review video)
+        review.onOpen = {
+            reviewUri?.let {
+                startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(it, "image/jpeg")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+        }
+        review.onSaveFrame = {
+            val u = reviewUri
+            if (u != null) exec.execute {
+                val r = try { PhotoProcessor.saveFramed(this, u, deviceName()) } catch (t: Throwable) { null }
+                runOnUiThread { toast(if (r != null) "Đã lưu ảnh có khung vào Pictures/Xpan-Mode" else "Không lưu được ảnh khung") }
+            }
+        }
         exec.execute {
             val bmp = try { PhotoProcessor.compose(this, uri, 2400, deviceName()) } catch (t: Throwable) { null }
             runOnUiThread { if (bmp != null) review.show(bmp) else toast("Không mở được ảnh") }

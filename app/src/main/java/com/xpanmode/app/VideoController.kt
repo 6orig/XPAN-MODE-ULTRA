@@ -138,6 +138,10 @@ class VideoController(
 
     fun isRecording(): Boolean = encoding
     private var cameraReady = false
+    private var disposed = false
+
+    /** Camera video đã mở và sẵn sàng quay. */
+    fun isCameraReady(): Boolean = cameraReady
 
     /** Cập nhật bộ lọc Hasselblad áp dụng cho khung quay (kể cả khi đang xem trước). */
     fun setFilter(flt: XpanFilter) { filter = flt }
@@ -739,6 +743,7 @@ class VideoController(
     }
 
     private fun finalizeRecording() {
+        if (disposed) { cleanupEncoders(); return }
         try {
             // kết thúc encoder video
             if (videoEncoder != null) {
@@ -853,6 +858,7 @@ class VideoController(
     }
 
     fun release() {
+        disposed = true
         if (encoding) stop()
         gyro.stop()
         gyro.release()
@@ -868,7 +874,7 @@ class VideoController(
     }
 
     private fun fail(msg: String) {
-        if (!encoding) { main.post { cb.onError(msg) }; return }
+        if (disposed) return
         main.post { cb.onError(msg) }
     }
 }
