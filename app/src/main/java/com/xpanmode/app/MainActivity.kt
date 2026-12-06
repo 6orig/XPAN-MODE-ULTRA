@@ -15,6 +15,7 @@ import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.hardware.display.DisplayManager
 import android.media.MediaActionSound
+import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +41,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
@@ -69,6 +71,15 @@ class MainActivity : Activity(), CameraController.Callback {
     private val chips = ArrayList<TextView>()
     private val hideTray = Runnable { ui.tray.visibility = View.GONE }
 
+    // ---- video / Horizon Lock ----
+    private lateinit var gyro: GyroEngine
+    private lateinit var video: VideoController
+    private var videoMode = false
+    private var recording = false
+    private var stabMode = 0 // 0: Horizon Lock, 1: Stabilization, 2: StabHorizonLock
+    private val stabChips = ArrayList<TextView>()
+    private val stabLabels = arrayOf("Horizon Lock", "Stabilization", "StabHorizonLock")
+
     // ------------------------------------------------------------------ vòng đời
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,6 +88,29 @@ class MainActivity : Activity(), CameraController.Callback {
         prefs = Prefs(this)
         repo = LensRepository(this)
         cam = CameraController(this, repo, this)
+        gyro = GyroEngine(this)
+        video = VideoController(this, repo, gyro, object : VideoController.Callback {
+            override fun onStarted() {
+                recording = true
+                ui.shutter.recording = true
+                main.post { toast("Đang quay · ${stabLabels[stabMode]}") }
+            }
+            override fun onSaved(uri: Uri, file: File) {
+                recording = false
+                ui.shutter.recording = false
+                lastUri = uri
+                showVideoReview(uri, file)
+            }
+            override fun onError(msg: String) {
+                recording = false
+                ui.shutter.recording = false
+                main.post {
+                    toast(msg)
+                    if (videoMode) exitVideoMode(true)
+                }
+            }
+        })
+        gyro.listener = { video.onCorrection(it) }
         sound = MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) }
 
         ui = CameraLayout(this)
@@ -105,6 +139,15 @@ class MainActivity : Activity(), CameraController.Callback {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openVideo()
+            } else {
+                toast("Không có quyền thu âm — quay video không tiếng")
+                openVideo()
+            }
+            return
+        }
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             initCamera()
             maybeOpen()
@@ -123,6 +166,9 @@ class MainActivity : Activity(), CameraController.Callback {
 
     override fun onPause() {
         resumed = false
+        if (recording) video.stop()
+        video.release()
+        gyro.release()
         cam.close()
         openedLensId = null
         info = null
@@ -131,6 +177,9 @@ class MainActivity : Activity(), CameraController.Callback {
     }
 
     override fun onDestroy() {
+        if (recording) video.stop()
+        video.release()
+        gyro.release()
         cam.release()
         exec.shutdown()
         sound?.release()
@@ -191,6 +240,8 @@ class MainActivity : Activity(), CameraController.Callback {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { surface = st; maybeOpen() }
             override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) { updateTransform() }
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                if (recording) video.stop()
+                video.close()
                 cam.close(); surface = null; openedLensId = null; info = null
                 return true
             }
@@ -203,6 +254,7 @@ class MainActivity : Activity(), CameraController.Callback {
                 val mz = info?.maxZoom ?: 1f
                 userZoom = (userZoom * d.scaleFactor).coerceIn(1f, mz)
                 cam.setZoom(userZoom)
+                if (videoMode) video.setZoom(userZoom)
                 val lid = info?.lens?.id
                 val idx = entries.indices.filter { entries[it].lens.id == lid }
                     .minByOrNull { abs(entries[it].zoom - userZoom) }
@@ -232,7 +284,11 @@ class MainActivity : Activity(), CameraController.Callback {
         ui.ladder.onSelect = { selectEntry(it) }
         ui.pills.onSelect = { selectEntry(it) }
         ui.ev.onChange = { cam.setEv(it) }
-        ui.shutter.setOnClickListener { takePhoto() }
+        ui.shutter.setOnClickListener {
+            if (videoMode) toggleRecord() else takePhoto()
+        }
+        ui.modeBtn.setOnClickListener { toggleVideoMode() }
+        buildStabRow()
         ui.thumb.setOnClickListener { lastUri?.let { showReview(it) } }
         ui.toggle.setOnClickListener {
             prefs.classic = !prefs.classic
@@ -291,7 +347,127 @@ class MainActivity : Activity(), CameraController.Callback {
         val f = XpanFilter.all[prefs.filter.coerceIn(0, XpanFilter.all.size - 1)]
         ui.filterBtn.label = f.name
         chips.forEachIndexed { i, tv -> tv.setTextColor(if (i == prefs.filter) ORANGE else Color.WHITE) }
+        if (videoMode) video.setFilter(f)
         setTexturePaint(false)
+    }
+
+    // ---------------------------------------------------------------- video / Horizon Lock
+
+    private fun buildStabRow() {
+        ui.stabRowInner.removeAllViews()
+        stabChips.clear()
+        val dn = resources.displayMetrics.density
+        stabLabels.forEachIndexed { i, name ->
+            val tv = TextView(this)
+            tv.text = name
+            tv.textSize = 13f
+            tv.typeface = Typeface.DEFAULT_BOLD
+            tv.setPadding((14 * dn).toInt(), (8 * dn).toInt(), (14 * dn).toInt(), (8 * dn).toInt())
+            tv.setBackgroundColor(0xB0000000.toInt())
+            tv.setOnClickListener {
+                stabMode = i
+                stabChips.forEachIndexed { j, c ->
+                    c.setTextColor(if (j == i) ORANGE else Color.WHITE)
+                    c.setBackgroundColor(if (j == i) 0xFFF47B20.toInt() else 0xB0000000.toInt())
+                }
+                if (recording) {
+                    // đổi chế độ giữa quay: cập nhật engine (sẽ áp dụng cho khung tới)
+                    gyro.mode = gyroMode(i)
+                }
+            }
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.rightMargin = (6 * dn).toInt()
+            ui.stabRowInner.addView(tv, lp)
+            stabChips.add(tv)
+        }
+        stabMode = 0
+        stabChips.forEachIndexed { j, c ->
+            c.setTextColor(if (j == 0) ORANGE else Color.WHITE)
+            c.setBackgroundColor(if (j == 0) 0xFFF47B20.toInt() else 0xB0000000.toInt())
+        }
+    }
+
+    private fun gyroMode(i: Int): GyroEngine.Mode = when (i) {
+        1 -> GyroEngine.Mode.STABILIZATION
+        2 -> GyroEngine.Mode.STAB_HORIZON_LOCK
+        else -> GyroEngine.Mode.HORIZON_LOCK
+    }
+
+    private fun toggleVideoMode() {
+        if (recording) {
+            toast("Đang quay, dừng trước khi chuyển chế độ")
+            return
+        }
+        if (!videoMode) enterVideoMode() else exitVideoMode(false)
+    }
+
+    private fun enterVideoMode() {
+        if (entries.isEmpty() || !ready) return
+        // cần quyền audio để quay có tiếng; thiếu thì xin trước
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+            // quyền sẽ được xử lý ở onRequestPermissionsResult -> openVideo
+            return
+        }
+        openVideo()
+    }
+
+    private fun openVideo() {
+        if (entries.isEmpty() || !ready || videoMode) return
+        if (!gyro.hasSensors()) toast("Máy không có con quay, ổn định sẽ dùng gia tốc")
+        videoMode = true
+        ui.showStab = true
+        ui.modeBtn.classic = ui.classic
+        setTexturePaint(false)
+        openedLensId = null
+        // đóng camera ảnh (chờ đóng hẳn) rồi mở camera video xem trước
+        cam.closeAndWait {
+            val st = surface ?: return@closeAndWait
+            val e = entries[selected]
+            val lens = e.lens
+            val vsize = repo.videoSize(lens)
+            val fps = repo.videoFps(lens)
+            val flt = XpanFilter.all[prefs.filter.coerceIn(0, XpanFilter.all.size - 1)]
+            video.openCamera(lens, st, vsize, fps, flt, gyroMode(stabMode), userZoom, ui.ev.value)
+        }
+    }
+
+    private fun exitVideoMode(error: Boolean) {
+        videoMode = false
+        ui.showStab = false
+        ui.shutter.recording = false
+        recording = false
+        gyro.stop()
+        video.close()
+        if (!error) main.postDelayed({ maybeOpen() }, 700)
+    }
+
+    private fun toggleRecord() {
+        if (recording) {
+            video.stop()
+        } else {
+            video.beginRecord()
+        }
+    }
+
+    private fun showVideoReview(uri: Uri, file: File) {
+        reviewUri = uri
+        exec.execute {
+            val th = try { ThumbnailUtils.createVideoThumbnail(file, MediaStore.Images.Thumbnails.MINI_KIND, 240) } catch (t: Throwable) { null }
+            runOnUiThread {
+                if (th != null) {
+                    review.onClose = { review.hide() }
+                    review.onSaveFrame = { review.hide() }
+                    review.onOpen = {
+                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }
+                    review.show(th)
+                } else {
+                    toast("Đã lưu video vào Movies/Xpan-Mode")
+                }
+            }
+        }
     }
 
     private fun setTexturePaint(invert: Boolean) {
@@ -322,6 +498,26 @@ class MainActivity : Activity(), CameraController.Callback {
         selected = i
         prefs.entryKey = e.key
         syncSel()
+        if (videoMode) {
+            if (recording) {
+                toast("Dừng quay trước khi đổi ống kính")
+                return
+            }
+            // đổi ống kính trong video: đóng + mở lại camera video với lens mới
+            userZoom = e.zoom
+            video.close()
+            main.postDelayed({
+                if (videoMode && !recording) {
+                    val st = surface ?: return@postDelayed
+                    val lens = e.lens
+                    val vsize = repo.videoSize(lens)
+                    val fps = repo.videoFps(lens)
+                    val flt = XpanFilter.all[prefs.filter.coerceIn(0, XpanFilter.all.size - 1)]
+                    video.openCamera(lens, st, vsize, fps, flt, gyroMode(stabMode), userZoom, ui.ev.value)
+                }
+            }, 700)
+            return
+        }
         if (openedLensId == e.lens.id) {
             userZoom = e.zoom
             cam.setZoom(userZoom)
@@ -475,7 +671,8 @@ class MainActivity : Activity(), CameraController.Callback {
         rep.typeface = Typeface.MONOSPACE
         rep.textSize = 11f
         rep.setPadding(0, pad, 0, 0)
-        rep.text = "— THÔNG TIN ỐNG KÍNH —\n" + repo.report()
+        rep.text = "— THIẾT BỊ / TỐI ƯU —\n" + DeviceProfile.info() + "\n\n" +
+            "— THÔNG TIN ỐNG KÍNH —\n" + repo.report()
         col.addView(rep)
 
         val sv = ScrollView(this)

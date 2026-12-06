@@ -332,6 +332,9 @@ class LensPillsView(ctx: Context) : XView(ctx) {
 }
 
 class ShutterButton(ctx: Context) : XView(ctx) {
+    var recording: Boolean = false
+        set(v) { field = v; invalidate() }
+
     init { isClickable = true }
 
     override fun onDraw(c: Canvas) {
@@ -345,6 +348,11 @@ class ShutterButton(ctx: Context) : XView(ctx) {
             p.shader = RadialGradient(cx, cy - r * 0.25f, r, 0xFFFFFFFF.toInt(), 0xFFCFCFD2.toInt(), Shader.TileMode.CLAMP)
             c.drawCircle(cx, cy, r * 0.84f, p)
             p.shader = null
+            if (recording) {
+                p.shader = null
+                p.color = 0xFFF22B2B.toInt()
+                c.drawCircle(cx, cy, r * 0.5f, p)
+            }
         } else {
             p.style = Paint.Style.STROKE
             p.strokeWidth = d(4f)
@@ -354,6 +362,11 @@ class ShutterButton(ctx: Context) : XView(ctx) {
             p.shader = LinearGradient(0f, cy - r, 0f, cy + r, 0xFFF68A2E.toInt(), 0xFFE96A12.toInt(), Shader.TileMode.CLAMP)
             c.drawCircle(cx, cy, r - d(7f), p)
             p.shader = null
+            if (recording) {
+                p.shader = null
+                p.color = 0xFFF22B2B.toInt()
+                c.drawCircle(cx, cy, (r - d(7f)) * 0.6f, p)
+            }
         }
     }
 
@@ -422,6 +435,7 @@ class IconButtonView(ctx: Context, private val kind: Int) : XView(ctx) {
     companion object {
         const val GEAR = 0
         const val TOGGLE = 1
+        const val MODE = 2
     }
 
     init { isClickable = true }
@@ -447,6 +461,18 @@ class IconButtonView(ctx: Context, private val kind: Int) : XView(ctx) {
             p.pathEffect = null
             p.strokeWidth = r * 0.08f
             c.drawCircle(cx, cy, r * 0.14f, p)
+        } else if (kind == MODE) {
+            // biểu tượng video: hình viên phim
+            p.strokeWidth = r * 0.1f
+            val w = r * 0.7f
+            val h = r * 0.55f
+            c.drawRoundRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, r * 0.12f, r * 0.12f, p)
+            val sp = w / 4f
+            for (i in 0..2) {
+                val x = cx - w / 2 + sp * (i + 0.5f)
+                c.drawCircle(x, cy - h / 2, r * 0.06f, p)
+                c.drawCircle(x, cy + h / 2, r * 0.06f, p)
+            }
         } else {
             p.strokeWidth = r * 0.1f
             val y1 = cy - r * 0.2f
@@ -461,6 +487,37 @@ class IconButtonView(ctx: Context, private val kind: Int) : XView(ctx) {
             c.drawLine(x0, y2, x0 + a, y2 - a, p)
             c.drawLine(x0, y2, x0 + a, y2 + a, p)
         }
+    }
+}
+
+/** Nút mode (Chụp / HHorzion Lock): chữ + vòng tròn, click đổi chế độ. */
+class ModeButtonView(ctx: Context) : XView(ctx) {
+    var label: String = "HHorzion Lock"
+        set(v) { field = v; invalidate() }
+    var active: Boolean = false
+        set(v) { field = v; invalidate() }
+    init { isClickable = true }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cx = w / 2f
+        val cy = h / 2f
+        p.style = Paint.Style.FILL
+        p.color = if (active) 0xFFF47B20.toInt() else 0x33FFFFFF
+        c.drawCircle(cx, cy, min(w, h) / 2f * 0.92f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = d(1.5f)
+        p.color = if (active) 0xFFFFFFFF.toInt() else 0x88FFFFFF.toInt()
+        c.drawCircle(cx, cy, min(w, h) / 2f * 0.92f, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.WHITE
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = h * 0.3f
+        val fm = p.fontMetrics
+        c.drawText(label, cx, cy - (fm.ascent + fm.descent) / 2f, p)
+        p.typeface = Typeface.DEFAULT
     }
 }
 
@@ -552,6 +609,9 @@ class CameraLayout(ctx: Context) : ViewGroup(ctx) {
     val filterBtn = FilterButtonView(ctx)
     val toggle = IconButtonView(ctx, IconButtonView.TOGGLE)
     val gear = IconButtonView(ctx, IconButtonView.GEAR)
+    val modeBtn = IconButtonView(ctx, IconButtonView.MODE)
+    val stabRow = HorizontalScrollView(ctx)
+    val stabRowInner = LinearLayout(ctx)
 
     private val vf = RectF()
     private var safeL = 0
@@ -561,11 +621,19 @@ class CameraLayout(ctx: Context) : ViewGroup(ctx) {
     var classic: Boolean = true
         set(v) { field = v; applyMode() }
 
+    /** Hiển thị thanh chọn chế độ ổn định (video). */
+    var showStab: Boolean = false
+        set(v) { field = v; stabRow.visibility = if (v) VISIBLE else GONE; requestLayout() }
+
     init {
         tray.isHorizontalScrollBarEnabled = false
         trayRow.orientation = LinearLayout.HORIZONTAL
         tray.addView(trayRow)
         tray.visibility = GONE
+        stabRow.isHorizontalScrollBarEnabled = false
+        stabRowInner.orientation = LinearLayout.HORIZONTAL
+        stabRow.addView(stabRowInner)
+        stabRow.visibility = GONE
         thumb.scaleType = ImageView.ScaleType.CENTER_CROP
         thumb.clipToOutline = true
         thumb.outlineProvider = object : ViewOutlineProvider() {
@@ -578,7 +646,7 @@ class CameraLayout(ctx: Context) : ViewGroup(ctx) {
             cornerRadius = 6f * dn
         }
         thumb.isClickable = true
-        for (v in listOf<View>(decor, texture, frame, focusBox, fx, ev, ladder, pills, tray, shutter, thumb, filterBtn, toggle, gear)) {
+        for (v in listOf<View>(decor, texture, frame, focusBox, fx, ev, ladder, pills, tray, stabRow, shutter, thumb, filterBtn, toggle, gear, modeBtn)) {
             addView(v)
         }
         applyMode()
@@ -592,7 +660,7 @@ class CameraLayout(ctx: Context) : ViewGroup(ctx) {
 
     private fun applyMode() {
         setBackgroundColor(if (classic) 0xFF1B1B1D.toInt() else Color.BLACK)
-        for (v in listOf<XView>(decor, frame, focusBox, ev, ladder, pills, shutter, filterBtn, toggle, gear)) v.classic = classic
+        for (v in listOf<XView>(decor, frame, focusBox, ev, ladder, pills, shutter, filterBtn, toggle, gear, modeBtn)) v.classic = classic
         ladder.visibility = if (classic) VISIBLE else GONE
         pills.visibility = if (classic) GONE else VISIBLE
         requestLayout()
@@ -634,8 +702,16 @@ class CameraLayout(ctx: Context) : ViewGroup(ctx) {
         val btn = h * 0.1f
         placeC(toggle, ax + aw * 0.045f, h * 0.085f, btn, btn)
         placeC(gear, ax + aw * 0.045f + btn * 1.35f, h * 0.085f, btn, btn)
+        placeC(modeBtn, ax + aw * 0.943f, h * 0.085f, btn, btn)
 
         placeC(tray, vf.centerX(), vf.top + dn * 26f, vfW * 0.8f, dn * 40f)
+
+        // thanh chọn chế độ ổn định (chỉ video)
+        if (showStab) {
+            val n = stabRowInner.childCount
+            val pw = if (n == 0) dn * 60f else n * dn * 64f + (n - 1) * dn * 8f
+            placeC(stabRow, vf.centerX(), vf.bottom + dn * 40f, vfW * 0.82f, dn * 38f)
+        }
 
         val evH = vfH * 0.55f
         if (classic) {

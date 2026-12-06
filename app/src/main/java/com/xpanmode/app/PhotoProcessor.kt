@@ -82,6 +82,9 @@ object PhotoProcessor {
 
         filter.apply(bmp)
 
+        // AI enhancement thật: phân tích + khử nhiễu + làm nét + cân bằng màu
+        AiEnhancer.enhance(bmp, DeviceProfile.aiStrength())
+
         val out = File(ctx.cacheDir, "$base.jpg")
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.JPEG, 100, it) }
         val outW = bmp.width

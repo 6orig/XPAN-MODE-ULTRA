@@ -111,6 +111,11 @@ class CameraController(
         handler.post { closeNow(null) }
     }
 
+    /** Đóng camera và chạy callback sau khi device đã đóng hẳn (dùng để chuyển sang video). */
+    fun closeAndWait(onClosed: () -> Unit) {
+        handler.post { closeNow(Runnable { onClosed() }) }
+    }
+
     fun release() {
         handler.post {
             closeNow(null)

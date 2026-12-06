@@ -178,6 +178,28 @@ class LensRepository(ctx: Context) {
             ?: sizes.first()
     }
 
+    /** Kích thước quay video tối ưu cho ống kính (ưu tiên 4K trên Xiaomi 15/17, tránh quá lớn). */
+    fun videoSize(lens: LensInfo): Size {
+        val map = chars[lens.id]?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?: return Size(1920, 1080)
+        val sizes = map.getOutputSizes(android.media.MediaRecorder::class.java)
+            ?: map.getOutputSizes(SurfaceTexture::class.java)
+            ?: return Size(1920, 1080)
+        val cap = lens.jpegSize
+        val filtered = sizes.filter { it.width <= cap.width && it.height <= cap.height }
+        val pool = if (filtered.isEmpty()) sizes else filtered
+        return DeviceProfile.preferredVideoSize(pool) ?: Size(1920, 1080)
+    }
+
+    /** Tốc độ khung tối đa có thể quay video cho ống kính. */
+    fun videoFps(lens: LensInfo): Int {
+        val c = chars[lens.id] ?: return 30
+        val ranges = c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return 30
+        var best = 30
+        for (r in ranges) if (r.upper >= 60) { best = 60; break } else if (r.upper >= best) best = r.upper
+        return best.coerceIn(24, 60)
+    }
+
     private fun f1(v: Float) = String.format(Locale.US, "%.1f", v)
 
     private fun roleOf(eq: Float) = when {
