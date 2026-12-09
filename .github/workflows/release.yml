@@ -6,6 +6,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Tên bản dựng (dùng làm tên file APK + tên release)"
+        default: "video-v7.0"
+        type: string
 
 permissions:
   contents: write
@@ -34,13 +39,15 @@ jobs:
       - name: Đặt tên APK theo phiên bản
         id: apk
         run: |
-          TAG="${GITHUB_REF_NAME:-dev}"
+          TAG="${GITHUB_REF_NAME:-${{ inputs.version }}}"
+          [ -z "$TAG" ] && TAG="dev"
           cp app/build/outputs/apk/debug/*.apk "Xpan-Mode-${TAG}.apk"
           echo "file=Xpan-Mode-${TAG}.apk" >> "$GITHUB_OUTPUT"
 
       - name: Tạo Release và đính APK
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.version || github.ref_name }}
           files: ${{ steps.apk.outputs.file }}
           generate_release_notes: true
           body: |
