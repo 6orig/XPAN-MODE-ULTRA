@@ -359,21 +359,18 @@ class MainActivity : Activity(), CameraController.Callback {
         val vw = tv.width.toFloat()
         val vh = tv.height.toFloat()
         if (vw == 0f || vh == 0f) return
-        val rot = dispRot()
-        val matrix = Matrix()
-        val viewRect = RectF(0f, 0f, vw, vh)
-        val bufRect = RectF(0f, 0f, i.preview.height.toFloat(), i.preview.width.toFloat())
-        val cx = viewRect.centerX()
-        val cy = viewRect.centerY()
-        if (rot == Surface.ROTATION_90 || rot == Surface.ROTATION_270) {
-            bufRect.offset(cx - bufRect.centerX(), cy - bufRect.centerY())
-            matrix.setRectToRect(viewRect, bufRect, Matrix.ScaleToFit.FILL)
-            val scale = max(vh / i.preview.height, vw / i.preview.width)
-            matrix.postScale(scale, scale, cx, cy)
-            matrix.postRotate(90f * (rot - 2), cx, cy)
-        } else if (rot == Surface.ROTATION_180) {
-            matrix.postRotate(180f, cx, cy)
-        }
+        // TextureView receives the camera buffer in its native landscape coordinate space.
+        // Rotate first, then apply one uniform center-crop scale: independently stretching X/Y
+        // made faces and vertical lines look distorted whenever the preview ratio differed.
+        val rotation = jpegRotation(i).toFloat()
+        val cx = vw / 2f
+        val cy = vh / 2f
+        val matrix = Matrix().apply { setRotate(rotation, cx, cy) }
+        val content = RectF(0f, 0f, i.preview.width.toFloat(), i.preview.height.toFloat())
+        content.offset(cx - content.centerX(), cy - content.centerY())
+        matrix.mapRect(content)
+        val scale = max(vw / content.width(), vh / content.height())
+        matrix.postScale(scale, scale, cx, cy)
         tv.setTransform(matrix)
     }
 
