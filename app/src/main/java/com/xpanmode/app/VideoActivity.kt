@@ -102,6 +102,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
     private lateinit var shutterIso: IsoWheel
     private lateinit var shutterSpeed: IsoWheel
     private lateinit var isoWheel: IsoWheel
+    private lateinit var focusWheel: IsoWheel
     private lateinit var dock: LinearLayout
     private lateinit var tileHorizon: VideoTile
     private lateinit var tileStab: VideoTile
@@ -369,7 +370,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         proPanel.orientation = LinearLayout.HORIZONTAL
         proPanel.gravity = Gravity.CENTER
         shutterSpeed = IsoWheel(this).also { it.label = "SHUTTER" }
-        shutterIso = IsoWheel(this).also { it.label = "EV" }
+        shutterIso = IsoWheel(this).also { it.label = "EV · FOCUS" }
         isoWheel = IsoWheel(this).also { it.label = "ISO" }
         shutterSpeed.values = listOf("1/2000", "1/1000", "1/500", "1/250", "1/120", "1/60", "1/30", "1/15", "1/8", "1/4", "1/2", "1\"")
         shutterSpeed.index = 4
@@ -377,12 +378,23 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         isoWheel.index = 2
         shutterIso.values = listOf("-2", "-1", "0", "+1", "+2")
         shutterIso.index = 2
+        focusWheel = IsoWheel(this).also { it.label = "FOCUS" }
+        focusWheel.values = listOf("\u221E", "5m", "2m", "1m", "0.5m", "0.3m", "0.15m")
+        focusWheel.index = 0
+        focusWheel.onIndex = { i -> setManualFocus(i) }
+        proPanel.addView(focusWheel, LinearLayout.LayoutParams(0, dp(86), 1f).also { it.setMargins(dp(4), dp(2), dp(4), dp(2)) })
         for (w in listOf(shutterSpeed, isoWheel, shutterIso)) {
             proPanel.addView(w, LinearLayout.LayoutParams(0, dp(86), 1f).also { it.setMargins(dp(4), dp(2), dp(4), dp(2)) })
         }
         shutterSpeed.onIndex = { i -> setShutter(i) }
         isoWheel.onIndex = { i -> setIso(i) }
-        shutterIso.onIndex = { i -> exposureEv = i - 2; bg?.post { updateRepeating() } }
+        shutterIso.onIndex = { i ->
+            exposureEv = i - 2
+            bg?.post {
+                gl?.userEv = exposureEv.toFloat()
+                updateRepeating()
+            }
+        }
         proPanel.visibility = if (pro) View.VISIBLE else View.GONE
         col.addView(proPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(90)))
 
@@ -524,6 +536,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         header.fps.active = fps60
         header.lens.value = lenses.getOrNull(lensIdx)?.label ?: "1\u00D7"
         level.horizonOn = horizon
+        if (::level.isInitialized) level.visibility = if (horizon) View.VISIBLE else View.GONE
         grid.mode = gridMode
         grid.horizon = horizon && !pro
         reticle.visibility = if (reticleOn) View.VISIBLE else View.GONE
@@ -642,7 +655,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
     private fun zeroLevel() {
         engine.zero()
         sp.edit().putFloat("level_zero", 0f).apply()
-        toast(tr("Level set to 0\u00B0"))
+        toast(tr("Level set to 0°"))
         window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
@@ -699,6 +712,14 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         val ns = listOf(500_000L, 1_000_000L, 2_000_000L, 4_000_000L, 8_333_333L, 16_666_666L,
             33_333_333L, 66_666_666L, 125_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L)[i.coerceIn(0, 11)]
         shutterNs = ns
+        bg?.post { updateRepeating() }
+    }
+
+    /** Lấy nét tay: Infinity = 0 diop, 0.15m = 6.67 diop. */
+    private fun setManualFocus(i: Int) {
+        val diopters = listOf(0f, 0.2f, 0.5f, 1f, 2f, 3.33f, 6.67f)[i.coerceIn(0, 6)]
+        manualFocus = diopters
+        sp.edit().putFloat("focus_manual", manualFocus).apply()
         bg?.post { updateRepeating() }
     }
 
@@ -1171,6 +1192,10 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             }
         }
+        if (manualFocus > 0f) {
+            b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+            b.set(CaptureRequest.LENS_FOCUS_DISTANCE, manualFocus)
+        }
         val manual = shutterNs > 0 && isoIso > 0
         if (manual && !aeLock) {
             b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
@@ -1237,7 +1262,9 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         val h = bg ?: return
         val st = tv.surfaceTexture ?: return
         try {
-            val so = chars?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            val soCam = chars?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            // camera trước bị gương: xoay 180° để hình cùng chiều với camera sau
+            val so = if (front) (soCam + 180) % 360 else soCam
             val g = VideoGl(h, so, videoSize.width, videoSize.height,
                 { engine.corrected() }, { horizon })
             g.aspect = aspectAr

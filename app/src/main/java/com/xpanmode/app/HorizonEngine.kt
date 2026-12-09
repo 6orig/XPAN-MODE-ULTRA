@@ -122,7 +122,10 @@ class HorizonEngine : SensorEventListener {
                 if (lastTs == 0L) { lastTs = now; return }
                 val dt = ((now - lastTs) / 1e9f).coerceIn(0f, 0.1f)
                 lastTs = now
-                // trục quay quanh hướng nhìn: với điện thoại dựng đứng là trục Z; nằm ngang là trục Y
+                // trục quay quanh hướng nhìn: máy dựng đứng là trục Z, máy nằm ngang là trục Y.
+                // Roll ở đây dương = nghiêng sang PHẢI (khớp với gia tốc kế: atan2(−ax, ay)), nên:
+                //   • dựng đứng, nghiêng phải → z âm → roll tăng  ⇒ roll += −z
+                //   • nằm ngang, nghiêng phải → y dương → roll tăng ⇒ roll += +y
                 val mag = kotlin.math.sqrt(ax * ax + ay * ay + az * az)
                 val upright = abs(az) < mag * 0.9f
                 val rate = if (upright) -Math.toDegrees(e.values[2].toDouble()).toFloat()

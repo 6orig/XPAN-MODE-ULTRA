@@ -92,6 +92,9 @@ class VideoGl(
     /** Lật ngang khi dùng camera trước (giống gương, đúng như những gì đang thấy). */
     @Volatile var mirror = false
 
+    /** Bù sáng của người dùng (EV, −2..+2) áp lên cả khung xem trước lẫn khung ghi. */
+    @Volatile var userEv = 0f
+
     private var recW = 0
     private var recH = 0
     private var recExpo = 1f
@@ -135,7 +138,13 @@ class VideoGl(
             haloColor[1] = target.haloG
             haloColor[2] = target.haloB
         }
+        if (dpy != EGL14.EGL_NO_DISPLAY) makeCurrent()
         uploadLut()
+    }
+
+    /** Đảm bảo EGL của pipeline đang là hiện hành (dùng khi cập nhật texture LUT từ thread khác). */
+    private fun makeCurrent() {
+        try { EGL14.eglMakeCurrent(dpy, previewEgl, previewEgl, ctx) } catch (_: Throwable) {}
     }
 
     private fun buf(a: FloatArray): FloatBuffer {
@@ -364,6 +373,7 @@ class VideoGl(
             oh = vw / targetAr
             if (oh > vh) { oh = vh.toFloat(); ow = vh * targetAr }
         }
+        // Hệ số zoom: khung ow×oh (điểm ảnh nguồn) sau khi xoay phải nằm gọn trong vùng lấy sw×sh
         val kz = bridge(ow, oh, sw, sh, th) / zoom.coerceIn(1f, 12f)
         val thRad = Math.toRadians(th.toDouble())
         val c = cos(thRad).toFloat()
@@ -374,17 +384,24 @@ class VideoGl(
         for (i in 0 until 4) {
             val qx = xs[i] * ow / 2f * kz
             val qy = ys[i] * oh / 2f * kz
-            // xoay NGƯỢC chiều nghiêng để đường chân trời nằm ngang
-            val rx = qx * c - qy * s
-            val ry = qx * s + qy * c
-            var nx = rx / (sw / 2f)
-            var ny = ry / (sh / 2f)
-            // nguồn (nx, ny) là toạ độ trong vùng lấy từ cảm biến đã tính theo tỉ lệ khung xuất, nên chỉ cần
-            // gắn hướng cảm biến: xoay theo cảm biến để ra toạ độ texture.
-            if (so % 180 == 90) { val t = nx; nx = ny; ny = -t }
-            if (so == 270) { nx = -nx; ny = -ny }
-            val v = (ny + 1f) / 2f
-            val u = if (mirror) (1f - nx) / 2f else (nx + 1f) / 2f
+            // xoay khung theo góc nghiêng của máy để đường chân trời nằm ngang
+            val rx = qx * c + qy * s
+            val ry = -qx * s + qy * c
+            // chuẩn hoá theo CẢ cảm biến (không theo vùng lấy) → cắt giữa đúng tỉ lệ, không kéo giãn
+            var nu = rx / (wp / 2f)
+            var nv = ry / (hp / 2f)
+            if (mirror) nu = -nu
+            // gắn hướng cảm biến (như bản trước đã chạy đúng)
+            var a: Float
+            var b: Float
+            when (so) {
+                90 -> { a = -nv; b = nu }
+                270 -> { a = nv; b = -nu }
+                180 -> { a = -nu; b = -nv }
+                else -> { a = nu; b = nv }
+            }
+            val u = (a + 1f) / 2f
+            val v = (b + 1f) / 2f
             texBuf.put(i * 2, st[0] * u + st[4] * v + st[12])
             texBuf.put(i * 2 + 1, st[1] * u + st[5] * v + st[13])
         }
@@ -434,7 +451,7 @@ class VideoGl(
                 GLES20.glViewport(0, 0, recW, recH)
                 GLES20.glClearColor(0f, 0f, 0f, 1f)
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-                drawScene(recW, recH, recAspect, recExpo)
+                drawScene(recW, recH, recAspect, recExpo * Math.pow(2.0, (userEv / 2f).toDouble()).toFloat())
                 EGLExt.eglPresentationTimeANDROID(dpy, recEgl, ts)
                 EGL14.eglSwapBuffers(dpy, recEgl)
                 EGL14.eglMakeCurrent(dpy, previewEgl, previewEgl, ctx)
@@ -445,9 +462,15 @@ class VideoGl(
         }
     }
 
-    /** Bù sáng khi zoom: giữ độ sáng gần như không đổi (zoom 2× ≈ +1/3 EV, 4× ≈ +1 EV). */
-    private fun expoFor(zoomNow: Float): Float =
-        if (expoComp) (1f + (zoomNow.coerceIn(1f, 12f) - 1f) * 0.36f).coerceIn(1f, 3.4f) else 1f
+    /**
+     * Bù sáng khi zoom: giữ độ sáng gần như không đổi (zoom 2× ≈ +1/3 EV, 4× ≈ +1 EV), rồi cộng thêm
+     * bù sáng tay của người dùng ([userEv], mỗi EV ×√2).
+     */
+    private fun expoFor(zoomNow: Float): Float {
+        val z = if (expoComp) (1f + (zoomNow.coerceIn(1f, 12f) - 1f) * 0.36f).coerceIn(1f, 3.4f) else 1f
+        val ev = Math.pow(2.0, (userEv / 2f).toDouble()).toFloat()
+        return (z * ev).coerceIn(0.25f, 4f)
+    }
 
     private fun previewExpo(): Float = expoFor(zoom)
 
