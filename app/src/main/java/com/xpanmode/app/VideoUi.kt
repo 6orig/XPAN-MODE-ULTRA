@@ -267,7 +267,7 @@ class GridOverlay(ctx: Context) : View(ctx) {
             c.drawLine(cx + dx * 0.28f, cy + dy * 0.28f, cx + dx, cy + dy, p)
             // vạch ngang chuẩn ở giữa màn hình
             p.strokeWidth = dn * 1.4f
-            p.color = if (level) 0xFFC8F5A6.toInt() else 0x88FFFFFF
+            p.color = if (level) 0xFFC8F5A6.toInt() else 0x88FFFFFF.toInt()
             val half = if (level) dn * 26f else dn * 14f
             c.drawLine(cx - half, cy, cx + half, cy, p)
         }
@@ -630,7 +630,7 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
             tv.typeface = Typeface.create(Typeface.DEFAULT, if (i == selected) Typeface.BOLD else Typeface.NORMAL)
             tv.setTextColor(if (i == selected) VideoUi.ORANGE else VideoUi.INK)
             val bg = android.graphics.drawable.GradientDrawable()
-            bg.cornerRadius = VideoUi.dp(ctx, 10f)
+            bg.cornerRadius = VideoUi.dp(context, 10f)
             bg.setColor(if (i == selected) 0x33F47B20 else 0xFF262427.toInt())
             bg.setStroke((dn * 1).toInt(), if (i == selected) VideoUi.ORANGE else 0x334C494D)
             tv.background = bg
@@ -674,7 +674,7 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
             sw.setTextColor(if (on) VideoUi.ORANGE else VideoUi.DIM)
             sw.typeface = Typeface.DEFAULT_BOLD
             val bg = android.graphics.drawable.GradientDrawable()
-            bg.cornerRadius = VideoUi.dp(ctx, 10f)
+            bg.cornerRadius = VideoUi.dp(context, 10f)
             bg.setColor(if (on) 0x33F47B20 else 0xFF262427.toInt())
             bg.setStroke((dn * 1).toInt(), if (on) VideoUi.ORANGE else 0x334C494D)
             sw.background = bg
