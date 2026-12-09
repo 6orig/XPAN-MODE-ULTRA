@@ -86,6 +86,21 @@ class VideoGl(
     @Volatile var recAspect = 0f
         private set
 
+    /**
+     * Vùng ảnh thật (điểm ảnh của khung nhìn) ứng với [Ar] hiện tại: trả (trái, trên, rộng, cao).
+     * Dùng cho các lớp phủ (lưới, chân trời) để vẽ đúng trong hình, không tràn ra phần đen.
+     */
+    fun pictureRect(viewW: Int, viewH: Int, ar: Float): IntArray {
+        if (viewW <= 0 || viewH <= 0) return intArrayOf(0, 0, viewW, viewH)
+        if (ar <= 0f) return intArrayOf(0, 0, viewW, viewH)
+        val (sw, sh) = sourceDims(ar, viewW, viewH)
+        val targetAr = sw / sh
+        var ow = viewW.toFloat()
+        var oh = viewW / targetAr
+        if (oh > viewH) { oh = viewH.toFloat(); ow = viewH * targetAr }
+        return intArrayOf(((viewW - ow) / 2).toInt(), ((viewH - oh) / 2).toInt(), ow.toInt(), oh.toInt())
+    }
+
     /** Bù phơi sáng khi zoom (tắt được trong menu). */
     @Volatile var expoComp = true
 

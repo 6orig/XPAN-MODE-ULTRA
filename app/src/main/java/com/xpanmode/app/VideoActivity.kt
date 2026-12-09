@@ -266,8 +266,8 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         // thước nghiêng (nâng cấp horizon lock) + camera trước
         level = LevelGauge(this)
         level.onZero = { zeroLevel() }
-        val lpLevel = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        lpLevel.bottomMargin = dp(8)
+        val lpLevel = FrameLayout.LayoutParams(dp(252), dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        lpLevel.bottomMargin = dp(6)
         lpLevel.leftMargin = dp(10)
         lpLevel.rightMargin = dp(10)
         holder.addView(level, lpLevel)
@@ -1030,6 +1030,14 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
             val rl = engine.corrected()
             grid.roll = rl
             reticle.roll = rl
+            // khung ảnh thật (cùng cách tính với GL) → lưới / chân trời nằm gọn trong hình
+            val g = gl
+            if (g != null && tv.width > 0 && tv.height > 0) {
+                val r = g.pictureRect(tv.width, tv.height, if (recording) g.recAspect else aspectAr)
+                grid.setPic(r[0].toFloat(), r[1].toFloat(), (r[0] + r[2]).toFloat(), (r[1] + r[3]).toFloat())
+                reticle.setPic(r[0].toFloat(), r[1].toFloat(), (r[0] + r[2]).toFloat(), (r[1] + r[3]).toFloat())
+                focusRing.setPic(r[0].toFloat(), r[1].toFloat(), (r[0] + r[2]).toFloat(), (r[1] + r[3]).toFloat())
+            }
             level.roll = engine.displayRoll()
             grid.invalidate()
             reticle.invalidate()

@@ -41,6 +41,24 @@ object VideoUi {
     fun dp(ctx: Context, v: Float): Float = v * ctx.resources.displayMetrics.density
 }
 
+
+/** Khung ảnh thật trong khung ngắm: lớp phủ chỉ vẽ bên trong khung này (không tràn ra phần đen). */
+interface PicClip {
+    var pic: android.graphics.RectF?
+    fun setPic(l: Float, t: Float, r: Float, b: Float)
+}
+
+private val picTmp = android.graphics.RectF()
+
+/** Chuẩn bị canvas để vẽ trong khung ảnh [pic] (null = cả view); trả true nếu đã clip (phải restore). */
+private fun Canvas.intoPic(pic: android.graphics.RectF?): Boolean {
+    if (pic == null) return false
+    save()
+    clipRect(pic)
+    translate(pic.left, pic.top)
+    return true
+}
+
 /** Vẽ chữ một dòng, tự co cho vừa khung. */
 private fun fitText(p: Paint, text: String, maxW: Float, start: Float): Float {
     p.textSize = start
@@ -174,7 +192,7 @@ class IsoWheel(ctx: Context) : View(ctx) {
 }
 
 /** Vòng lấy nét (chạm để lấy nét) – cũng là chỗ khoá phơi sáng khi chạm nhanh hai lần. */
-class FocusRingView(ctx: Context) : View(ctx) {
+class FocusRingView(ctx: Context) : View(ctx), PicClip {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dn = resources.displayMetrics.density
     var cx = 0f
@@ -182,6 +200,11 @@ class FocusRingView(ctx: Context) : View(ctx) {
     var locked = false
     var aeLock = false
     var pulse = 1f
+    @Volatile override var pic: RectF? = null
+    override fun setPic(l: Float, t: Float, r: Float, b: Float) {
+        val p0 = pic ?: RectF().also { pic = it }
+        p0.set(l, t, r, b)
+    }
 
     fun place(x: Float, y: Float, isLocked: Boolean) {
         cx = x; cy = y; locked = isLocked
@@ -198,18 +221,25 @@ class FocusRingView(ctx: Context) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         if (cx < 0f || cy < 0f) return
+        val pr = pic
+        var x = cx
+        var y = cy
+        if (pr != null) {
+            x = x.coerceIn(pr.left + dn * 30f, pr.right - dn * 30f)
+            y = y.coerceIn(pr.top + dn * 30f, pr.bottom - dn * 30f)
+        }
         val base = VideoUi.dp(getContext(), if (locked) 34f else 26f)
         val s = 1f + 0.04f * kotlin.math.sin(pulse)
         val r = base * s
         p.style = Paint.Style.STROKE
         p.strokeWidth = dn * (if (locked) 2.2f else 1.6f)
         p.color = if (aeLock) 0xFF7ED8FF.toInt() else VideoUi.ORANGE
-        c.drawCircle(cx, cy, r, p)
+        c.drawCircle(x, y, r, p)
         // bốn góc
         val c2 = r * 1.5f
         for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
-            c.drawLine(cx + sx * c2, cy + sy * c2, cx + sx * (c2 - dn * 7f), cy + sy * c2, p)
-            c.drawLine(cx + sx * c2, cy + sy * c2, cx + sx * c2, cy + sy * (c2 - dn * 7f), p)
+            c.drawLine(x + sx * c2, y + sy * c2, x + sx * (c2 - dn * 7f), y + sy * c2, p)
+            c.drawLine(x + sx * c2, y + sy * c2, x + sx * c2, y + sy * (c2 - dn * 7f), p)
         }
         if (aeLock) {
             p.style = Paint.Style.FILL
@@ -217,26 +247,36 @@ class FocusRingView(ctx: Context) : View(ctx) {
             p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             p.textSize = dn * 9f
             p.textAlign = Paint.Align.CENTER
-            c.drawText("AE LOCK", cx, cy - r - dn * 8f, p)
+            c.drawText("AE LOCK", x, y - r - dn * 8f, p)
         }
     }
 }
 
 /** Lưới bố cục 3×3 + đường chéo (đường mạnh) + đường chân trời ảo chạy theo góc nghiêng. */
-class GridOverlay(ctx: Context) : View(ctx) {
+class GridOverlay(ctx: Context) : View(ctx), PicClip {
     /** 0 = tắt, 1 = 3×3, 2 = 3×3 + đường chéo. */
     @Volatile var mode = 1
     /** Góc nghiêng hiện tại (độ) để vẽ đường chân trời. */
     @Volatile var roll = 0f
     /** Bật đường chân trời ảo. */
     @Volatile var horizon = true
+    /** Khung ảnh thật trong khung ngắm (null = cả khung): lưới và đường chân trời chỉ vẽ trong khung này. */
+    @Volatile override var pic: RectF? = null
+    private val ownPic = RectF()
+    override fun setPic(l: Float, t: Float, r: Float, b: Float) {
+        ownPic.set(l, t, r, b)
+        pic = ownPic
+        invalidate()
+    }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dn = resources.displayMetrics.density
 
     override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w < 2f) return
+        val pr = pic
+        val w = pr?.width() ?: width.toFloat()
+        val h = pr?.height() ?: height.toFloat()
+        if (w < 2f || h < 2f) return
+        val clipped = c.intoPic(pr)
         p.style = Paint.Style.STROKE
         if (mode > 0) {
             p.strokeWidth = dn * 0.8f
@@ -271,6 +311,7 @@ class GridOverlay(ctx: Context) : View(ctx) {
             val half = if (level) dn * 26f else dn * 14f
             c.drawLine(cx - half, cy, cx + half, cy, p)
         }
+        if (clipped) c.restore()
     }
 }
 
@@ -356,15 +397,25 @@ class LevelGauge(ctx: Context) : View(ctx) {
 }
 
 /** Ngắm ngang + ngắm dọc (vạch đỏ chính giữa) cho khung vẽ. */
-class ReticleView(ctx: Context) : View(ctx) {
+class ReticleView(ctx: Context) : View(ctx), PicClip {
     @Volatile var roll = 0f
+    @Volatile override var pic: RectF? = null
+    private val ownPic = RectF()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dn = resources.displayMetrics.density
 
+    override fun setPic(l: Float, t: Float, r: Float, b: Float) {
+        ownPic.set(l, t, r, b)
+        pic = ownPic
+        invalidate()
+    }
+
     override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
+        val pr = pic
+        val w = pr?.width() ?: width.toFloat()
+        val h = pr?.height() ?: height.toFloat()
         if (w < 10f) return
+        val clipped = c.intoPic(pr)
         val cx = w / 2f
         val cy = h / 2f
         val arm = dn * 10f
@@ -387,6 +438,7 @@ class ReticleView(ctx: Context) : View(ctx) {
             c.drawText(String.format(java.util.Locale.US, "%+.1f\u00B0", roll), cx, cy + arm * 2.6f, p)
             p.textAlign = Paint.Align.LEFT
         }
+        if (clipped) c.restore()
     }
 }
 
@@ -462,30 +514,29 @@ class VideoHeader(ctx: Context) : LinearLayout(ctx) {
         brand.text = "HASSELBLAD"
         brand.setTextColor(0xFFEDEDEF.toInt())
         brand.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC))
-        brand.letterSpacing = 0.18f
-        brand.textSize = 13.5f
+        brand.letterSpacing = 0.10f
+        brand.textSize = 12.5f
         brand.gravity = android.view.Gravity.CENTER
         addView(brand, LayoutParams(0, (dn * 34).toInt(), 1f))
         lens.onClick = { onLens?.invoke() }
         stab.onClick = { onStab?.invoke() }
         res.onClick = { onRes?.invoke() }
         fps.onClick = { onFps?.invoke() }
-        val gap = (dn * 6).toInt()
-        addView(lens, LayoutParams((dn * 48).toInt(), (dn * 30).toInt()))
-        (lens.layoutParams as LayoutParams).rightMargin = gap
-        addView(stab, LayoutParams((dn * 50).toInt(), (dn * 30).toInt()))
-        (stab.layoutParams as LayoutParams).rightMargin = gap
-        addView(res, LayoutParams((dn * 50).toInt(), (dn * 30).toInt()))
-        (res.layoutParams as LayoutParams).rightMargin = gap
-        addView(fps, LayoutParams((dn * 44).toInt(), (dn * 30).toInt()))
+        // thứ tự: ống kính · chống rung · phân giải · khung hình/giây (phân giải + fps sát mép phải)
+        val gap = (dn * 5).toInt()
+        for ((v, wdp) in listOf(lens to 42, stab to 46, res to 46, fps to 38)) {
+            addView(v, LayoutParams((dn * wdp).toInt(), (dn * 30).toInt()))
+            (v.layoutParams as LayoutParams).rightMargin = gap
+        }
+        (fps.layoutParams as LayoutParams).rightMargin = 0
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         // màn hình hẹp: ẩn bớt chip để không đè lên tên máy
-        val tight = w < (dn * 360).toInt()
+        val tight = w < (dn * 380).toInt()
         lens.visibility = if (tight) GONE else VISIBLE
-        brand.textSize = if (tight) 12f else 13.5f
+        brand.textSize = if (tight) 11.5f else 12.5f
     }
 }
 
