@@ -1,4 +1,4 @@
-name: "Lint report"
+name: Static checks
 on:
   workflow_dispatch:
 
