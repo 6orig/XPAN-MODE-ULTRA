@@ -1,6 +1,6 @@
-name: Static checks
+name: Lint report
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
 jobs:
   lint:
     runs-on: ubuntu-latest
