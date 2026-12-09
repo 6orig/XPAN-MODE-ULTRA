@@ -24,7 +24,15 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Assemble debug
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee /tmp/build.log
+          st=${PIPESTATUS[0]}
+          # đưa lỗi biên dịch ra "annotation" để đọc được qua API (log tải về hay bị chặn)
+          grep -E "^e: |error:" /tmp/build.log | head -40 | while IFS= read -r line; do
+            echo "::error ::$line"
+          done
+          exit $st
       - uses: actions/upload-artifact@v4
         if: always()
         with:
