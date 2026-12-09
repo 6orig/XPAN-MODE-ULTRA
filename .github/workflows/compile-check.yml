@@ -3,10 +3,6 @@ name: Compile check
 # Kiểm tra biên dịch: chạy khi push lên nhánh làm việc hoặc bấm tay.
 on:
   push:
-    paths:
-      - "app/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
   workflow_dispatch:
 
 jobs:
