@@ -587,7 +587,7 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
         card.orientation = LinearLayout.VERTICAL
         card.setPadding((dn * 18).toInt(), (dn * 14).toInt(), (dn * 18).toInt(), (dn * 22).toInt())
         val bg = android.graphics.drawable.GradientDrawable()
-        bg.cornerRadii = floatArrayOf(VideoUi.dp(ctx, 22f), VideoUi.dp(ctx, 22f), VideoUi.dp(ctx, 22f), VideoUi.dp(ctx, 22f), 0f, 0f, 0f, 0f)
+        bg.cornerRadii = floatArrayOf(VideoUi.dp(context, 22f), VideoUi.dp(context, 22f), VideoUi.dp(context, 22f), VideoUi.dp(context, 22f), 0f, 0f, 0f, 0f)
         bg.setColor(0xFF1B1A1C.toInt())
         bg.setStroke((dn * 1).toInt(), 0x33FFFFFF)
         card.background = bg
@@ -597,7 +597,7 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
 
     fun title(t: String) {
         card.removeAllViews()
-        val v = TextView(ctx)
+        val v = TextView(context)
         v.text = t
         v.setTextColor(VideoUi.INK)
         v.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -610,20 +610,20 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
 
     /** Thêm một dòng chọn: [options] các nhãn, [selected] chỉ số đang chọn; bấm chọn một cái rồi đóng bảng. */
     fun option(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
-        val row = LinearLayout(ctx)
+        val row = LinearLayout(context)
         row.orientation = LinearLayout.VERTICAL
-        val t = TextView(ctx)
+        val t = TextView(context)
         t.text = label
         t.setTextColor(VideoUi.DIM)
         t.textSize = 10.5f
         t.letterSpacing = 0.12f
         t.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         row.addView(t)
-        val chips = LinearLayout(ctx)
+        val chips = LinearLayout(context)
         chips.orientation = LinearLayout.HORIZONTAL
         val views = ArrayList<TextView>()
         for ((i, o) in options.withIndex()) {
-            val tv = TextView(ctx)
+            val tv = TextView(context)
             tv.text = o
             tv.gravity = android.view.Gravity.CENTER
             tv.textSize = 12f
@@ -658,16 +658,16 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
 
     /** Thêm một công tắc (bật/tắt) gọn: [get] trả trạng thái hiện tại, [set] áp trạng thái mới. */
     fun toggle(label: String, get: () -> Boolean, set: (Boolean) -> Unit) {
-        val row = LinearLayout(ctx)
+        val row = LinearLayout(context)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = android.view.Gravity.CENTER_VERTICAL
         row.setPadding(0, (dn * 6).toInt(), 0, (dn * 6).toInt())
-        val t = TextView(ctx)
+        val t = TextView(context)
         t.text = label
         t.setTextColor(VideoUi.INK)
         t.textSize = 13f
         row.addView(t, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        val sw = TextView(ctx)
+        val sw = TextView(context)
         fun style() {
             val on = get()
             sw.text = if (on) "ON" else "OFF"
