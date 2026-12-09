@@ -2,12 +2,8 @@ name: Compile check
 
 # Kiểm tra biên dịch: chạy khi push lên nhánh làm việc hoặc bấm tay.
 on:
+  push:
   workflow_dispatch:
-    inputs:
-      lint:
-        description: "Chạy thêm Android Lint (chậm hơn ~2 phút)"
-        type: boolean
-        default: false
 
 jobs:
   build:
@@ -38,40 +34,9 @@ jobs:
             done
           fi
           exit $st
-      - name: Lint
-        if: ${{ inputs.lint }}
-        run: |
-          set +e
-          gradle :app:lintDebug --no-daemon --console=plain 2>&1 | tee /tmp/lint.log
-          grep -E "Error:|Warning:" /tmp/lint.log | grep -Ei "crash|exception|NewApi|WrongThread|MissingPermission" | head -30 | while IFS= read -r line; do
-            echo "::warning ::$line"
-          done
-          XML=app/build/reports/lint-results-debug.xml
-          if [ -f "$XML" ]; then
-            # tóm tắt theo loại lỗi: số lượng + ví dụ đầu tiên
-            python3 - "$XML" <<'PY' || true
-import sys, re, collections, xml.etree.ElementTree as ET
-t = ET.parse(sys.argv[1]); r = t.getroot()
-agg = collections.OrderedDict()
-for i in r.iter('issue'):
-    sev = i.get('severity'); iid = i.get('id')
-    if sev not in ('Error','Fatal','Warning'): continue
-    loc = i.find('location')
-    f = loc.get('file') if loc is not None else ''
-    ln = loc.get('line') if loc is not None else ''
-    agg.setdefault(iid, [i.get('message'), f, ln, 0, sev])
-    agg[iid][3] += 1
-for iid, (msg, f, ln, n, sev) in agg.items():
-    print(f"::{ 'error' if sev in ('Error','Fatal') else 'warning'} ::LINT {iid} x{n}: {msg} [{f}:{ln}]")
-PY
-          else
-            tail -15 /tmp/lint.log | while IFS= read -r line; do echo "::error ::TAIL $line"; done
-          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Xpan-Mode-debug-apk
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/reports/lint-results-debug.*
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn

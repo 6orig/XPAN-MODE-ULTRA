@@ -1,0 +1,42 @@
+name: Static checks
+on:
+  workflow_dispatch:
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Android Lint
+        run: |
+          set +e
+          gradle :app:lintDebug --no-daemon --console=plain 2>&1 | tail -30 | tee /tmp/lint.log
+          XML=app/build/reports/lint-results-debug.xml
+          if [ -f "$XML" ]; then
+            python3 - "$XML" <<'PY' || true
+import sys, collections, xml.etree.ElementTree as ET
+t = ET.parse(sys.argv[1]); r = t.getroot()
+agg = collections.OrderedDict()
+for i in r.iter('issue'):
+    sev = i.get('severity'); iid = i.get('id')
+    if sev not in ('Error','Fatal','Warning'): continue
+    loc = i.find('location')
+    f = loc.get('file') if loc is not None else ''
+    ln = loc.get('line') if loc is not None else ''
+    agg.setdefault(iid, [i.get('message'), f, ln, 0, sev])
+    agg[iid][3] += 1
+for iid, (msg, f, ln, n, sev) in agg.items():
+    kind = 'error' if sev in ('Error','Fatal') else 'warning'
+    print(f"::{kind} ::LINT {iid} x{n}: {msg} [{f}:{ln}]")
+PY
+          else
+            echo "::error ::no lint xml"
+          fi
