@@ -185,6 +185,10 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
     private var lenses: List<LensEntry> = emptyList()
     private var lensIdx = 0
     private var savedVideoRes = 1920
+    /** Cần dò lại danh sách ống kính khi mở camera kế tiếp (đổi camera trước/sau). */
+    private var rebuildLenses = false
+    /** Camera vật lý đang chọn (null = camera logic). */
+    private var physicalId: String? = null
 
     private val saveExec = Executors.newSingleThreadExecutor()
 
@@ -507,6 +511,8 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         keyFlip.onClick = flip@{
             if (recording) { toast(tr("Stop recording first")); return@flip }
             front = !front
+            rebuildLenses = true
+            physicalId = null
             bg?.post { closeCamera(); openCameraNow() }
         }
         keyLock.onClick = {
@@ -692,7 +698,18 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         zoom = 1f
         sp.edit().putFloat("zoom", 1f).putString("lens", l.id).apply()
         refreshLabels()
-        bg?.post { if (l.standalone) { closeCamera(); openCameraNow() } else { /* ống vật lý: dùng cùng camera, chỉ đổi zoom quang */ } }
+        bg?.post {
+            closeCamera()
+            if (l.standalone) {
+                // ống kính hiện trong cameraIdList: mở thẳng
+                camId = l.id
+                rebuildLenses = true
+            } else {
+                // ống kính vật lý nằm trong camera logic: mở camera logic và ép luồng qua ống đó
+                physicalId = if (physicalId == l.id) null else l.id
+            }
+            openCameraNow()
+        }
         toast(tr("Lens {0}", l.label))
     }
 
@@ -795,7 +812,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                 g.startRecording(r.surface, ar, w, h, zoom)
                 recording = true
                 r.start()
-                        recStart = SystemClock.elapsedRealtime()
+                recStart = SystemClock.elapsedRealtime()
                 frames = 0
                 runOnUiThread { onRecordingStarted() }
             } catch (t: Throwable) {
@@ -1123,6 +1140,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         if (list.isEmpty()) list.add(LensEntry("0", "1\u00D7", 24f).also { it.standalone = true })
         lenses = list
         lensIdx = 0
+        physicalId = null
     }
 
     private fun eqLabel(eq: Float): String = when {
@@ -1139,7 +1157,10 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
         if (!tv.isAvailable) return
         try {
-            if (lenses.isEmpty()) buildLensList()
+            if (rebuildLenses || lenses.isEmpty()) {
+                rebuildLenses = false
+                buildLensList()
+            }
             val id = camId ?: return
             val c = chars ?: return
             pickVideoSizes(c)
@@ -1200,11 +1221,15 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             }
         }
-        if (manualFocus > 0f) {
+        val afOffOk = c?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+            ?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) == true
+        if (manualFocus > 0f && afOffOk) {
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
             b.set(CaptureRequest.LENS_FOCUS_DISTANCE, manualFocus)
         }
-        val manual = shutterNs > 0 && isoIso > 0
+        val manualCaps = c?.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+            ?.contains(android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+        val manual = manualCaps && shutterNs > 0 && isoIso > 0
         if (manual && !aeLock) {
             b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, shutterNs)
@@ -1284,6 +1309,13 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
             gl = g
             val b = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
             b.addTarget(surf)
+            // ống kính vật lý đang chọn (siêu rộng / tele): ép luồng đi qua đúng cảm biến đó
+            val phys = physicalId
+            if (phys != null && d is CameraDevice) {
+                try {
+                    b.setPhysicalCameraId(phys)             // API 29+
+                } catch (_: Throwable) {}
+            }
             applyCommon(b)
             applyFpsInternal(b)
             builder = b
@@ -1371,6 +1403,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
     private fun timerIndex(): Int = when (timerSec) { 0 -> 0; 3 -> 1; else -> 2 }
 
     private fun setAspect(i: Int) {
+        val prev = aspectAr
         when (i) {
             0 -> { aspectAr = 0f; aspectName = "FULL" }
             1 -> { aspectAr = 9f / 16f; aspectName = "9:16" }
@@ -1383,5 +1416,10 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         gl?.aspect = aspectAr
         toast(tr("Format: {0}", aspectName))
         refreshLabels()
+        // khung ghi lấy tỉ lệ mới ngay (GL chuyển giữa hai khung, không cần khởi động lại camera);
+        // chỉ khởi động lại khi đổi giữa "tràn khung" và tỉ lệ cố định (kích thước bộ đệm khác nhau)
+        if (prev > 0f != aspectAr > 0f && !recording) {
+            bg?.post { closeCamera(); openCameraNow() }
+        }
     }
 }
