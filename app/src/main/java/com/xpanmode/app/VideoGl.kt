@@ -93,11 +93,9 @@ class VideoGl(
     fun pictureRect(viewW: Int, viewH: Int, ar: Float): IntArray {
         if (viewW <= 0 || viewH <= 0) return intArrayOf(0, 0, viewW, viewH)
         if (ar <= 0f) return intArrayOf(0, 0, viewW, viewH)
-        val (sw, sh) = sourceDims(ar, viewW, viewH)
-        val targetAr = sw / sh
         var ow = viewW.toFloat()
-        var oh = viewW / targetAr
-        if (oh > viewH) { oh = viewH.toFloat(); ow = viewH * targetAr }
+        var oh = viewW / ar
+        if (oh > viewH) { oh = viewH.toFloat(); ow = viewH * ar }
         return intArrayOf(((viewW - ow) / 2).toInt(), ((viewH - oh) / 2).toInt(), ow.toInt(), oh.toInt())
     }
 
@@ -286,16 +284,30 @@ class VideoGl(
     private fun theta(): Float = if (horizonOn()) wrap180(tiltProvider()) else 0f
 
     /**
-     * Cỡ vùng lấy từ cảm biến (đơn vị pixel nguồn) cho tỉ lệ khung [ar] (0 = tràn khung nhìn [vw]×[vh]).
+     * Cỡ vùng lấy từ cảm biến cho khung có tỉ lệ [ar] (rộng/cao của HÌNH, 0 = tràn khung nhìn [vw]×[vh]).
+     *
+     * Vì cảm biến có thể bị xoay 90° so với hình đứng, trục "rộng" của hình có thể là trục dọc của cảm biến.
+     * Trả về (sw, sh) theo **trục cảm biến** (sw cùng trục với [wp], sh cùng trục với [hp]) để phép chia khi
+     * chuẩn hoá toạ độ là đúng – nếu không, hình sẽ bị kéo giãn theo một chiều.
      */
     private fun sourceDims(ar: Float, vw: Int, vh: Int): Pair<Float, Float> {
+        // hình đứng (ar <= 1) thì trục dọc của cảm biến là chiều cao hình
+        val rotated = sensorOrientation % 180 == 90
         if (ar <= 0f) {
             // tràn khung nhìn: lấy đúng tỉ lệ cửa sổ, tối đa bằng cảm biến
             val z = min(wp / vw, hp / vh)
             return Pair(vw * z, vh * z)
         }
-        val w = min(wp, hp * ar)
-        return Pair(w, w / ar)
+        // hình cao (ar < 1) ↔ cạnh ngắn của hình là trục X cảm biến (khi cảm biến xoay 90°)
+        val tall = ar < 1f
+        val xIsShort = (rotated == tall)
+        return if (xIsShort) {
+            val hImg = min(hp, wp / ar)     // chiều cao hình (trục Y cảm biến)
+            Pair(hImg * ar, hImg)
+        } else {
+            val wImg = min(wp, hp * ar)     // chiều rộng hình (trục Y cảm biến)
+            Pair(wImg, wImg / ar)
+        }
     }
 
     /** Hệ số zoom nhỏ nhất để khung [wo]×[ho] sau khi xoay [thetaDeg] vẫn phủ kín vùng [sw]×[sh]. */
@@ -380,13 +392,12 @@ class VideoGl(
     private fun drawScene(vw: Int, vh: Int, ar: Float, expo: Float) {
         val th = theta()
         val (sw, sh) = sourceDims(ar, vw, vh)
-        // khung đích theo đúng tỉ lệ của vùng lấy từ cảm biến
+        // khung đích: đúng tỉ lệ của HÌNH (ar), không phải tỉ lệ của vùng cắt trên cảm biến
         var ow = vw.toFloat()
         var oh = vh.toFloat()
         if (ar > 0f) {
-            val targetAr = sw / sh
-            oh = vw / targetAr
-            if (oh > vh) { oh = vh.toFloat(); ow = vh * targetAr }
+            oh = vw / ar
+            if (oh > vh) { oh = vh.toFloat(); ow = vh * ar }
         }
         // Hệ số zoom: khung ow×oh (điểm ảnh nguồn) sau khi xoay phải nằm gọn trong vùng lấy sw×sh
         val kz = bridge(ow, oh, sw, sh, th) / zoom.coerceIn(1f, 12f)
@@ -512,13 +523,27 @@ class VideoGl(
         }
     }
 
-    /** Kích thước khung ghi (chẵn) cho tỉ lệ [ar] và độ phân giải [h]. */
-    fun recordSize(ar: Float, h: Int): Pair<Int, Int> {
-        var w = (h * ar).toInt() / 2 * 2
-        var hh = h / 2 * 2
-        // không vượt quá vùng cảm biến lấy được
-        if (w > wp.toInt()) { w = wp.toInt() / 2 * 2; hh = (w / ar).toInt() / 2 * 2 }
-        return Pair(w, hh)
+    /**
+     * Kích thước khung ghi (số chẵn) cho tỉ lệ hình [ar] và cạnh ngắn [shortSide] (~720/1080/2160).
+     * Khung ghi nằm trong khung cảm biến đúng như khung xem trước nên hình ra khớp màn hình.
+     */
+    fun recordSize(ar: Float, shortSide: Int): Pair<Int, Int> {
+        // cạnh ngắn của hình = shortSide, cạnh còn lại theo đúng tỉ lệ
+        val dW: Float
+        val dH: Float
+        if (ar >= 1f) { dH = shortSide.toFloat(); dW = shortSide * ar }
+        else { dW = shortSide.toFloat(); dH = shortSide / ar }
+        var w = ((dW).toInt() / 2 * 2)
+        var h = ((dH).toInt() / 2 * 2)
+        // không vượt quá vùng cảm biến lấy được (theo cả hai trục)
+        val maxW = wp.toInt() / 2 * 2
+        val maxH = hp.toInt() / 2 * 2
+        if (w > maxW || h > maxH) {
+            val k = min(maxW.toFloat() / w, maxH.toFloat() / h)
+            w = (w * k).toInt() / 2 * 2
+            h = (h * k).toInt() / 2 * 2
+        }
+        return Pair(max(2, w), max(2, h))
     }
 
     fun release() {

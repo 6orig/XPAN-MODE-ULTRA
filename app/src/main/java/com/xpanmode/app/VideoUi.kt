@@ -332,7 +332,6 @@ class LevelGauge(ctx: Context) : View(ctx) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w < 4f) return
-        box.set(FrameLayout.LayoutParams.WRAP_CONTENT.toFloat(), 0f, w - dn * 2f, h - dn * 2f)
         p.style = Paint.Style.FILL
         p.color = 0x99000000.toInt()
         val r = VideoUi.dp(getContext(), 12f)
@@ -341,14 +340,16 @@ class LevelGauge(ctx: Context) : View(ctx) {
         val cx = w / 2f
         val midY = h * 0.62f
         val span = w - dn * 20f          // bề rộng ứng với ±30°
-        val degPerPx = 30f / (span / 2f)
+        // khung hẹp (XPAN 65:24) chỉ hiện ±10° thay vì tràn ra ngoài
+        val maxDeg = if (w < dn * 300f) 10 else 30
+        val pxPerDeg = (span / 2f) / maxDeg
         val level = horizonOn && abs(roll) < 0.6f
         // thang chia độ
         p.style = Paint.Style.STROKE
-        for (d in -30..30 step 5) {
-            val x = cx + d / degPerPx
+        for (d in -maxDeg..maxDeg step (if (maxDeg > 20) 5 else 2)) {
+            val x = cx + d * pxPerDeg
             if (x < dn * 8f || x > w - dn * 8f) continue
-            val major = d % 15 == 0
+            val major = d % (if (maxDeg > 20) 15 else 4) == 0
             p.strokeWidth = dn * (if (major) 1.2f else 0.8f)
             p.color = if (d == 0) 0x99FFFFFF.toInt() else 0x44FFFFFF
             val len = if (major) dn * 7f else dn * 4f
@@ -365,12 +366,12 @@ class LevelGauge(ctx: Context) : View(ctx) {
         }
         // vùng cân bằng ±0,5°
         p.style = Paint.Style.FILL
-        p.color = if (level) 0x55C8F5A6 else 0x2AC8F5A6
-        val hw = 0.5f / degPerPx
+        p.color = if (level) 0x55C8F5A6.toInt() else 0x2AC8F5A6.toInt()
+        val hw = 0.5f * pxPerDeg
         c.drawRoundRect(RectF(cx - hw, midY - dn * 9f, cx + hw, midY + dn * 9f), dn * 3f, dn * 3f, p)
         // kim
-        val rl = roll.coerceIn(-32f, 32f)
-        val x = cx + rl / degPerPx
+        val rl = roll.coerceIn(-(maxDeg + 2f), maxDeg + 2f)
+        val x = cx + rl * pxPerDeg
         p.color = if (level) 0xFFC8F5A6.toInt() else VideoUi.ORANGE
         val drop = dn * 3.4f
         path.reset()

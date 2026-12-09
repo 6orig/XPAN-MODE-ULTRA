@@ -266,8 +266,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         // thước nghiêng (nâng cấp horizon lock) + camera trước
         level = LevelGauge(this)
         level.onZero = { zeroLevel() }
-        val lpLevel = FrameLayout.LayoutParams(dp(252), dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        lpLevel.bottomMargin = dp(6)
+        val lpLevel = FrameLayout.LayoutParams(dp(252), dp(42), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         lpLevel.leftMargin = dp(10)
         lpLevel.rightMargin = dp(10)
         holder.addView(level, lpLevel)
@@ -346,6 +345,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                             if (filterPopup.shown) closeFilterUi()
                             else {
                                 focusRing.place(e.x, e.y, aeLock)
+                                if (manualFocus > 0f) { manualFocus = 0f; focusWheel.index = 0 }
                                 applyMetering(e.x / tv.width, e.y / tv.height)
                                 uiHandler.postDelayed({ focusRing.place(e.x, e.y, aeLock) }, 900)
                             }
@@ -817,18 +817,14 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         return w.toFloat() / h
     }
 
-    /** Cỡ khung ghi: đúng tỉ lệ [ar], ngắn hơn = độ phân giải đã chọn, tối đa bằng vùng cảm biến. */
+    /**
+     * Cỡ khung ghi: đúng tỉ lệ [ar], cạnh ngắn = độ phân giải đã chọn (720/1080/2160) và không vượt
+     * vùng cảm biến lấy được. Tính bằng [VideoGl.recordSize] nên khớp chính xác với khung xem trước.
+     */
     private fun recSize(ar: Float): Pair<Int, Int> {
-        val target = videoSize.height
-        var h = target
-        var w = (h * ar).toInt() / 2 * 2
-        // đảm bảo không vượt cảm biến: mã hoá có thể có giới hạn, dùng danh sách kích thước thực của máy
-        val maxW = videoSizes.maxOfOrNull { maxOf(it.width, it.height) } ?: 3840
-        if (w > maxW) {
-            w = maxW / 2 * 2
-            h = (w / ar).toInt() / 2 * 2
-        }
-        return Pair(w, h)
+        val g = gl ?: return Pair(videoSize.width, videoSize.height)
+        val shortSide = min(videoSize.width, videoSize.height)
+        return g.recordSize(ar, shortSide)
     }
 
     private fun newRecorder(w: Int, h: Int): MediaRecorder {
@@ -1037,6 +1033,10 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                 grid.setPic(r[0].toFloat(), r[1].toFloat(), (r[0] + r[2]).toFloat(), (r[1] + r[3]).toFloat())
                 reticle.setPic(r[0].toFloat(), r[1].toFloat(), (r[0] + r[2]).toFloat(), (r[1] + r[3]).toFloat())
                 focusRing.setPic(r[0].toFloat(), r[1].toFloat(), (r[0] + r[2]).toFloat(), (r[1] + r[3]).toFloat())
+                // thước nghiêng nằm ngay dưới khung ảnh (trong dải đen), không đè lên hình
+                val lp = level.layoutParams as FrameLayout.LayoutParams
+                val top0 = (r[1] + r[3] + dp(6)).coerceAtMost(tv.height - dp(46)).coerceAtLeast(0)
+                if (lp.topMargin != top0) { lp.topMargin = top0; level.layoutParams = lp }
             }
             level.roll = engine.displayRoll()
             grid.invalidate()
