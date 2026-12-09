@@ -92,7 +92,7 @@ class IsoWheel(ctx: Context) : View(ctx) {
         p.shader = LinearGradient(0f, 0f, 0f, h, 0x3318181A, 0x00000000, Shader.TileMode.CLAMP)
         p.color = VideoUi.CARD
         p.shader = null
-        val r = VideoUi.dp(context, 20f)
+        val r = VideoUi.dp(getContext(), 20f)
         p.color = VideoUi.CARD
         c.drawRoundRect(RectF(1f, 1f, w - 1f, h - 1f), r, r, p)
         p.style = Paint.Style.STROKE
@@ -120,7 +120,7 @@ class IsoWheel(ctx: Context) : View(ctx) {
                 c.drawRoundRect(RectF(dn * 8f, y - lh * 0.42f, w - dn * 8f, y + lh * 0.42f), dn * 8f, dn * 8f, p)
                 p.color = Color.WHITE
             } else {
-                p.color = if (k < 0) 0x66E9E9EB else 0x99E9E9EB
+                p.color = if (k < 0) 0x66E9E9EB.toInt() else 0x99E9E9EB.toInt()
             }
             p.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             p.textAlign = Paint.Align.CENTER
@@ -149,10 +149,10 @@ class IsoWheel(ctx: Context) : View(ctx) {
                 val dy = ev.y - lastY
                 lastY = ev.y
                 drag += dy
-                val step = -drag / (VideoUi.dp(context, 22f))
+                val step = -drag / (VideoUi.dp(getContext(), 22f))
                 if (abs(step) >= 1f) {
                     val s = step.toInt()
-                    drag += s * VideoUi.dp(context, 22f)
+                    drag += s * VideoUi.dp(getContext(), 22f)
                     val n = (index + s).coerceIn(0, values.size - 1)
                     if (n != index) {
                         index = n
@@ -198,7 +198,7 @@ class FocusRingView(ctx: Context) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         if (cx < 0f || cy < 0f) return
-        val base = VideoUi.dp(context, if (locked) 34f else 26f)
+        val base = VideoUi.dp(getContext(), if (locked) 34f else 26f)
         val s = 1f + 0.04f * kotlin.math.sin(pulse)
         val r = base * s
         p.style = Paint.Style.STROKE
@@ -294,7 +294,7 @@ class LevelGauge(ctx: Context) : View(ctx) {
         box.set(FrameLayout.LayoutParams.WRAP_CONTENT.toFloat(), 0f, w - dn * 2f, h - dn * 2f)
         p.style = Paint.Style.FILL
         p.color = 0x99000000.toInt()
-        val r = VideoUi.dp(context, 12f)
+        val r = VideoUi.dp(getContext(), 12f)
         box.set(dn * 2f, dn * 2f, w - dn * 2f, h - dn * 2f)
         c.drawRoundRect(box, r, r, p)
         val cx = w / 2f
@@ -514,7 +514,7 @@ class VideoTile(ctx: Context) : View(ctx) {
         val w = width.toFloat()
         val h = height.toFloat()
         box.set(dn * 2f, dn * 2f, w - dn * 2f, h - dn * 2f)
-        val r = VideoUi.dp(context, 16f)
+        val r = VideoUi.dp(getContext(), 16f)
         p.style = Paint.Style.FILL
         p.color = 0xFF262427.toInt()
         c.drawRoundRect(box, r, r, p)
