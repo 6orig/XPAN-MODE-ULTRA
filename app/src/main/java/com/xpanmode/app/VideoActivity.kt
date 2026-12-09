@@ -80,6 +80,8 @@ import kotlin.math.roundToInt
  *  • Chế độ chuyên nghiệp: tốc độ màn trập / ISO, lấy nét tay, khoá AE/AF, phơi sáng EV.
  *  • Vạch kẻ bố cục, ngắm ngang/dọc, đếm ngược, ổn định khi quay dọc, tua nhanh timelapse, mở album.
  */
+private class SessionOutput(val surface: Surface, val physicalId: String?)
+
 @Suppress("DEPRECATION")
 class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
 
@@ -1310,16 +1312,24 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
             val b = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
             b.addTarget(surf)
             // ống kính vật lý đang chọn (siêu rộng / tele): ép luồng đi qua đúng cảm biến đó
+            // (đặt trên OutputConfiguration; nếu máy không cho thì giữ ống kính mặc định)
             val phys = physicalId
-            if (phys != null && d is CameraDevice) {
-                try {
-                    b.setPhysicalCameraId(phys)             // API 29+
-                } catch (_: Throwable) {}
-            }
+            val outputs = listOf(SessionOutput(surf, phys))
             applyCommon(b)
             applyFpsInternal(b)
             builder = b
-            d.createCaptureSession(listOf(surf), object : CameraCaptureSession.StateCallback() {
+            val cfg = mutableListOf<android.hardware.camera2.params.OutputConfiguration>()
+            for (o in outputs) {
+                try {
+                    val oc = android.hardware.camera2.params.OutputConfiguration(o.surface)
+                    o.physicalId?.let { oc.setPhysicalCameraId(it) }   // API 29+
+                    cfg.add(oc)
+                } catch (_: Throwable) {
+                    cfg.add(android.hardware.camera2.params.OutputConfiguration(o.surface))
+                }
+            }
+            @Suppress("DEPRECATION")
+            d.createCaptureSessionByOutputConfigurations(cfg, object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) {
                     if (device == null) return
                     session = s
