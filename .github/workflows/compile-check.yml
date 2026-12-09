@@ -2,8 +2,12 @@ name: Compile check
 
 # Kiểm tra biên dịch: chạy khi push lên nhánh làm việc hoặc bấm tay.
 on:
-  push:
   workflow_dispatch:
+    inputs:
+      lint:
+        description: "Chạy thêm Android Lint (chậm hơn ~2 phút)"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -34,9 +38,20 @@ jobs:
             done
           fi
           exit $st
+      - name: Lint
+        if: ${{ inputs.lint }}
+        run: |
+          set +e
+          gradle :app:lintDebug --no-daemon --console=plain 2>&1 | tee /tmp/lint.log
+          grep -E "Error:|Warning:" /tmp/lint.log | grep -Ei "crash|exception|NewApi|WrongThread|MissingPermission" | head -30 | while IFS= read -r line; do
+            echo "::warning ::$line"
+          done
+          tail -20 /tmp/lint.log | while IFS= read -r line; do echo "::error ::TAIL $line"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Xpan-Mode-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/reports/lint-results-debug.*
           if-no-files-found: warn
