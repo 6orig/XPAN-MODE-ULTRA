@@ -11,8 +11,8 @@ android {
         applicationId = "com.xpanmode.app"
         minSdk = 29          // Camera2 physical camera id (API 28+) + MediaStore scoped storage (API 29+)
         targetSdk = 34
-        versionCode = 39
-        versionName = "6.2 beta"
+        versionCode = 40
+        versionName = "7.0 video"
     }
 
     // Keystore cố định nằm trong repo: mọi bản build (GitHub Actions hay máy bạn) đều ký cùng một chữ ký,
