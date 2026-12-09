@@ -709,5 +709,5 @@ class VideoSheet(ctx: Context) : FrameLayout(ctx) {
             }.start()
     }
 
-    val isShown: Boolean get() = visibility == VISIBLE
+    val open: Boolean get() = visibility == VISIBLE
 }
