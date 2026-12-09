@@ -1,5 +1,7 @@
 # Đặt file này tại: .github/workflows/build-from-zip.yml (thư mục gốc repo)
-# Repo chỉ cần có thêm file Xpan-Mode.zip ở thư mục gốc.
+# Repo chạy được theo hai cách:
+#   • Push lên Xpan-Mode.zip (bản đóng gói của người chủ repo) → workflow này giải nén rồi build.
+#   • Có sẵn mã nguồn ở thư mục gốc (app/, build.gradle.kts…) → build thẳng, không cần file zip.
 name: Build APK from zip
 
 on:
@@ -22,13 +24,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Giải nén zip
+      - name: Chuẩn bị mã nguồn
         run: |
-          test -f Xpan-Mode.zip || { echo "Không thấy Xpan-Mode.zip ở thư mục gốc"; exit 1; }
-          mkdir -p /tmp/src
-          unzip -q Xpan-Mode.zip -d /tmp/src
-          ls /tmp/src
-          test -f /tmp/src/Xpan-Mode/settings.gradle.kts
+          if [ -f Xpan-Mode.zip ]; then
+            echo "Có Xpan-Mode.zip → giải nén và build bản trong zip"
+            mkdir -p /tmp/src
+            unzip -q Xpan-Mode.zip -d /tmp/src
+            test -f /tmp/src/Xpan-Mode/settings.gradle.kts
+            echo "SRC=/tmp/src/Xpan-Mode" >> "$GITHUB_ENV"
+          else
+            echo "Không có zip → build mã nguồn ở thư mục gốc"
+            test -f settings.gradle.kts
+            echo "SRC=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -43,18 +51,18 @@ jobs:
           gradle-version: 8.7
 
       - name: Build debug APK
-        working-directory: /tmp/src/Xpan-Mode
+        working-directory: ${{ env.SRC }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: Xpan-Mode-debug-apk
-          path: /tmp/src/Xpan-Mode/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.SRC }}/app/build/outputs/apk/debug/*.apk
 
       - name: Commit mã nguồn đã giải nén (tuỳ chọn)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.extract_to_repo }}
         run: |
-          rsync -a --exclude '.github' --exclude 'build' --exclude '.gradle' /tmp/src/Xpan-Mode/ ./
+          tar -C "$SRC" -cf - --exclude=.github --exclude=build --exclude=.gradle . | tar -xf - -C "$GITHUB_WORKSPACE"
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add -A
