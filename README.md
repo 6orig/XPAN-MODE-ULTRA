@@ -28,6 +28,43 @@
 - Nút LUT ở giao diện X2D II: chữ thẳng, căn giữa, nằm sát bánh xe EV / MF.
 - `versionName` 6.1 beta, `versionCode` 38.
 
+## 🎬 Chế độ Video (v7.0)
+
+Tải APK: **[Releases › video-v7.0](../../releases/tag/video-v7.0)** (`Xpan-Mode-video-v7.0.apk`, cài đè lên bản cũ được).
+Ảnh thiết kế giao diện: `docs/preview/video-ui-after.png`.
+
+### Đã sửa
+- **Hết kéo giãn hình trong khung xem trước và trong video lưu ra.** Nguyên nhân cũ: khi cắt khung (1:1, 65:24…)
+  toạ độ texture bị chuẩn hoá theo *vùng cắt* trong khi trục bị xoay 90° so với cảm biến, nên ảnh bị phóng một chiều.
+  Nay mọi khung được chuẩn hoá theo **cả cảm biến**, khung nhìn (viewport) luôn đúng tỉ lệ hình, khung ghi dùng cùng
+  phép tính với khung xem trước nên màn hình và file MP4 khớp nhau từng điểm ảnh.
+- **Horizon lock viết lại** (`HorizonEngine.kt`): trước đây chỉ dùng gia tốc kế, làm mượt rất chậm và **cộng dồn** sai số
+  nên số nghiêng chạy loạn (+3,4° khi máy đang phẳng). Nay hợp nhất **gia tốc kế + con quay hồi chuyển + từ kế**:
+  độ trễ gần 0 khi xoay, không trôi khi đứng yên, tự giảm hệ số khi tay rung để hình không giật.
+- Bỏ nút ASPECT trùng lặp trên thanh trên; bố cục lại toàn bộ giao diện.
+
+### 10 tính năng mới
+| | Tính năng | Chi tiết |
+|---|---|---|
+| 1 | **Horizon lock nâng cấp** | Bộ lọc góc hợp nhất 3 cảm biến, chạm thước nghiêng để đặt lại 0°, nhấn giữ thẻ HORIZON LOCK cũng được |
+| 2 | **6 tỉ lệ khung** | Tràn khung · 9:16 · 1:1 · 16:9 · 2.39:1 điện ảnh · **65:24 XPAN** — cắt từ giữa cảm biến, không kéo giãn |
+| 3 | **60 fps** | Nút FPS trên thanh trên, tự chọn dải fps phù hợp của máy, bitrate theo fps |
+| 4 | **Chống rung OIS + EIS** | Bật cả chống rung quang và điện tử (bản cũ chỉ bật một trong hai) |
+| 5 | **Chế độ chuyên nghiệp** | Bánh xe tốc độ màn trập / ISO / EV / **lấy nét tay** kéo trực tiếp trên khung ngắm |
+| 6 | **Lấy nét & đo sáng** | Chạm để lấy nét + đo sáng, chạm hai lần để **khoá AE/AF**, nút LOCK riêng |
+| 7 | **Đường chân trời ảo** | Đường nghiêng theo máy + vạch chuẩn giữa màn hình, sáng xanh khi đã cân bằng |
+| 8 | **Lưới bố cục & ngắm giữa** | Lưới 3×3 (hoặc 3×3 + đường chéo) và ngắm ngang/dọc, bật/tắt trong menu |
+| 9 | **Đổi ống kính & zoom số mượt** | Dò ống kính vật lý (siêu rộng / chính / tele) và zoom 0,6×–8×, **bù sáng khi zoom** để hình không tối dần |
+| 10 | **Hẹn giờ, đèn pin, micro, camera trước, album** | Đếm ngược 3s/10s, đèn pin, tắt tiếng micro, camera trước (lật gương), mở album ngay trong chế độ video |
+
+### Cùng với đó
+- **Bộ lọc màu áp thẳng vào video**: 20 bộ lọc + bảng Tone × Color, **hạt phim và quầng sáng** giờ cũng có trong video
+  (trước chỉ có ở ảnh tĩnh), đổi bộ lọc có **chuyển màu mượt**; màu trong file khớp màu trên màn hình.
+- Ghi hình 4K/1080p/720p, lưu `Movies/Xpan-Mode`, hiện **giờ + fps thực** khi đang quay.
+- Giao diện mới: thanh trên gọn (đóng · HASSELBLAD · ống kính · chống rung · phân giải · fps), thanh dưới có
+  hàng nút nhanh, thẻ HORIZON LOCK / STABILIZE hai bên nút chụp, hàng zoom; lưới và chân trời **chỉ vẽ trong khung ảnh**.
+- Kiểm tra tự động: workflow **Compile check** biên dịch mỗi lần đẩy code và báo lỗi Kotlin thành chú thích.
+
 ## Build
 
 **Cách 1 – GitHub Actions (không cần cài gì):** đẩy toàn bộ thư mục lên GitHub, vào tab *Actions* → workflow *Build APK* → tải artifact `Xpan-Mode-debug-apk`.
