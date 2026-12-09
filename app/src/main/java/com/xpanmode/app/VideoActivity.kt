@@ -370,7 +370,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         proPanel.orientation = LinearLayout.HORIZONTAL
         proPanel.gravity = Gravity.CENTER
         shutterSpeed = IsoWheel(this).also { it.label = "SHUTTER" }
-        shutterIso = IsoWheel(this).also { it.label = "EV · FOCUS" }
+        shutterIso = IsoWheel(this).also { it.label = "EV" }
         isoWheel = IsoWheel(this).also { it.label = "ISO" }
         shutterSpeed.values = listOf("1/2000", "1/1000", "1/500", "1/250", "1/120", "1/60", "1/30", "1/15", "1/8", "1/4", "1/2", "1\"")
         shutterSpeed.index = 4
