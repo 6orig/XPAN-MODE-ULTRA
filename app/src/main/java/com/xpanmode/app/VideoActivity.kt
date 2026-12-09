@@ -492,8 +492,8 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
             bg?.post { updateRepeating() }
         }
         keyFlash.onClick = { toggleTorch() }
-        keyFlip.onClick = {
-            if (recording) { toast(tr("Stop recording first")); return@setOnClick }
+        keyFlip.onClick = flip@{
+            if (recording) { toast(tr("Stop recording first")); return@flip }
             front = !front
             bg?.post { closeCamera(); openCameraNow() }
         }
@@ -607,7 +607,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         pal = PaletteSel()
         applyLook(true)
         refreshFilterUi()
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     private fun setPalette(p: PaletteSel) {
@@ -643,7 +643,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
         engine.zero()
         sp.edit().putFloat("level_zero", 0f).apply()
         toast(tr("Level set to 0\u00B0"))
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     private fun toggleStab() {
@@ -749,7 +749,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                 }
                 timerTv.visibility = View.VISIBLE
                 timerTv.text = left.toString()
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 left--
                 uiHandler.postDelayed(this, 1000)
             }
@@ -1066,6 +1066,7 @@ class VideoActivity : Activity(), TextureView.SurfaceTextureListener {
                 val c = mgr.getCameraCharacteristics(it)
                 c.get(CameraCharacteristics.LENS_FACING) == (if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK)
             } ?: mgr.cameraIdList.firstOrNull()
+            if (logicalId == null) return
             camId = logicalId
             val c = mgr.getCameraCharacteristics(logicalId)
             chars = c

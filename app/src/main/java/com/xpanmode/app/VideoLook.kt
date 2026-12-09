@@ -47,15 +47,6 @@ object VideoLook {
     /** Kênh R, G, B và kênh "độ sáng sau nhuộm vùng" (dùng cho hạt / quầng sáng). */
     const val LUT_CHANNELS = 5
 
-    /** Vị trí (0..1) theo trục Y trên texture LUT của từng kênh. */
-    const val ROW_R = 0.1f
-    const val ROW_G = 0.3f
-    const val ROW_B = 0.5f
-    const val ROW_L = 0.7f
-
-    /** Texture 512×2: hàng 0 = LUT, hàng 1 = nhiễu ngẫu nhiên cho hạt phim. */
-    const val NOISE_ROW = 0.75f
-
     /**
      * Tham số đưa xuống shader. [lut] có [LUT_CHANNELS] × [LUT_N] mục (tra cứu theo toạ độ x = giá trị kênh);
      * [empty] = bộ lọc không chỉnh gì, shader bỏ qua LUT cho nhẹ.

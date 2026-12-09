@@ -31,9 +31,10 @@ data class XpanFilter(
     val lutId: String? = null, val lutAmt: Float = 1f
 ) {
     // gain hiệu dụng sau khi cộng lạnh/ấm và lục/đỏ sậm
-    private val er: Float get() = r * (1f + 0.14f * temp) * (1f + 0.05f * tint)
-    private val eg: Float get() = g * (1f - 0.10f * tint)
-    private val eb: Float get() = b * (1f - 0.14f * temp) * (1f + 0.05f * tint)
+    // dùng chung cho bộ xử lý ảnh và chế độ Video (VideoLook dựng LUT GPU từ chính các gain này)
+    val er: Float get() = r * (1f + 0.14f * temp) * (1f + 0.05f * tint)
+    val eg: Float get() = g * (1f - 0.10f * tint)
+    val eb: Float get() = b * (1f - 0.14f * temp) * (1f + 0.05f * tint)
 
     /** true nếu phần xử lý màu không làm gì (độ nét xử lý riêng), kể cả bảng màu. */
     val isIdentity: Boolean
